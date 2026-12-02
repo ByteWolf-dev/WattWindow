@@ -24,5 +24,10 @@ public static class MappingConfig
                 src => src.MarketPrice)
             .Map(dest => dest.FetchedAtUtc,
                 src => DateTime.UtcNow);
+        
+        TypeAdapterConfig<PriceSlot, PriceSlotDto>
+            .NewConfig()
+            .Map(dest => dest.PriceEurPerKWh,
+                src => src.PriceEurPerMWh / 1000m);
     }
 }

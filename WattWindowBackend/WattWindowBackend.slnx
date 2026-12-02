@@ -1,6 +1,6 @@
 <Solution>
   <Project Path="Core/Core.csproj" />
   <Project Path="Domain/Domain.csproj" />
-  <Project Path="Tests/Tests.csproj" />
+  <Project Path="TestProject/TestProject.csproj" />
   <Project Path="Web/Web.csproj" />
 </Solution>

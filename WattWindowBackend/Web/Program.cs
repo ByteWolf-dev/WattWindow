@@ -1,5 +1,6 @@
 using Domain;
 using Microsoft.EntityFrameworkCore;
+using Polly;
 using Web.ExternalApis.Awattar;
 using Web.ExternalApis.Awattar.Dtos;
 using Web.Services;
@@ -28,12 +29,36 @@ public class Program
         builder.Services.AddProblemDetails();
         
         builder.Services.AddHttpClient<IAwattarClient, AwattarClient>(
-            client =>
-            {
-                client.BaseAddress = new Uri(
-                    builder.Configuration["Awattar:BaseUrl"] ?? throw new InvalidOperationException("Awattar BaseUrl not configured."));
+                client =>
+                {
+                    client.BaseAddress = new Uri(
+                        builder.Configuration["Awattar:BaseUrl"]
+                        ?? throw new InvalidOperationException(
+                            "Awattar BaseUrl not configured."));
 
-                client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int>("Awattar:TimeoutSeconds", 30));
+                    client.Timeout = TimeSpan.FromSeconds(45);
+                })
+            .AddStandardResilienceHandler(options =>
+            {
+                options.Retry.MaxRetryAttempts = 2;
+                options.Retry.Delay = TimeSpan.FromSeconds(2);
+                options.Retry.BackoffType = DelayBackoffType.Exponential;
+                options.Retry.UseJitter = true;
+
+                options.AttemptTimeout.Timeout =
+                    TimeSpan.FromSeconds(8);
+
+                options.TotalRequestTimeout.Timeout =
+                    TimeSpan.FromSeconds(30);
+
+                options.CircuitBreaker.FailureRatio = 0.5;
+                options.CircuitBreaker.MinimumThroughput = 3;
+
+                options.CircuitBreaker.SamplingDuration =
+                    TimeSpan.FromHours(2);
+
+                options.CircuitBreaker.BreakDuration =
+                    TimeSpan.FromMinutes(15);
             });
         
         builder.Services.AddScoped<PriceImportService>();
