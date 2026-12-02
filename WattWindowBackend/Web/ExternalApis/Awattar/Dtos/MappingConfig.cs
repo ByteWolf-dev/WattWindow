@@ -1,5 +1,7 @@
-﻿using Domain.model;
+﻿using Core;
+using Domain.model;
 using Mapster;
+using Web.Dtos;
 
 namespace Web.ExternalApis.Awattar.Dtos;
 
@@ -29,5 +31,11 @@ public static class MappingConfig
             .NewConfig()
             .Map(dest => dest.PriceEurPerKWh,
                 src => src.PriceEurPerMWh / 1000m);
+        
+        TypeAdapterConfig<WindowRecommendation, RecommendationResponseDto>
+            .NewConfig()
+            .Map(
+                dest => dest.RuntimeMinutes,
+                src => (src.EndUtc - src.StartUtc).TotalMinutes);
     }
 }

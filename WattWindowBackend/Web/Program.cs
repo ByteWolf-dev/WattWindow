@@ -1,3 +1,4 @@
+using Core;
 using Domain;
 using Microsoft.EntityFrameworkCore;
 using Polly;
@@ -63,6 +64,8 @@ public class Program
         
         builder.Services.AddScoped<PriceImportService>();
         builder.Services.AddHostedService<PriceFetchWorker>();
+        builder.Services.AddSingleton<CheapestWindowCalculator>();
+        builder.Services.AddScoped<RecommendationService>();
 
         var app = builder.Build();
 
