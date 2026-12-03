@@ -1,8 +1,7 @@
 ﻿using Core;
 using Domain.model;
-using Xunit;
 
-namespace Tests.Algorithms;
+namespace TestProject.Algorithms;
 
 public class CheapestWindowCalculatorTests
 {
