@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Polly;
 using Web.ExternalApis.Awattar;
 using Web.ExternalApis.Awattar.Dtos;
+using Web.MQTT;
 using Web.Services;
 using Web.Workers;
 
@@ -28,6 +29,14 @@ public class Program
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
         builder.Services.AddProblemDetails();
+        builder.Services.AddSingleton<MqttService>();
+        builder.Services.AddHostedService<MqttWorker>();
+        
+        if (builder.Environment.IsDevelopment())
+        {
+            builder.Services
+                .AddHostedService<SimulatedSmartPlugWorker>();
+        }
         
         builder.Services.AddHttpClient<IAwattarClient, AwattarClient>(
                 client =>
