@@ -101,6 +101,12 @@ public class WattWindowDbContext : DbContext
             .WithMany(u => u.SmartPlugs)
             .HasForeignKey(s => s.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+        
+        entity.HasIndex(p => p.CommandTopic)
+            .IsUnique();
+
+        entity.HasIndex(p => p.StateTopic)
+            .IsUnique();
     }
 
     private static void ConfigureAppliances(ModelBuilder modelBuilder)

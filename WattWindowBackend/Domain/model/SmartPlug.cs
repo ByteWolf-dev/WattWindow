@@ -18,4 +18,8 @@ public class SmartPlug
 
     public ICollection<Appliance> Appliances { get; set; } = [];
     public ICollection<ScheduledRun> ScheduledRuns { get; set; } = [];
+    
+    public bool? IsOn { get; set; }
+
+    public DateTime? LastStateUpdateUtc { get; set; }
 }

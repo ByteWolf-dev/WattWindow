@@ -224,8 +224,14 @@ namespace Domain.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<bool?>("IsOn")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsSimulated")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastStateUpdateUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -242,6 +248,9 @@ namespace Domain.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CommandTopic")
+                        .IsUnique();
+
+                    b.HasIndex("StateTopic")
                         .IsUnique();
 
                     b.HasIndex("UserId");
