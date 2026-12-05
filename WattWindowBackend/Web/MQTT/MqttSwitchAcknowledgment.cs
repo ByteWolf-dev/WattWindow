@@ -1,6 +1,11 @@
-﻿namespace Web.MQTT;
+﻿using System.Text.Json.Serialization;
 
-public class MqttSwitchAcknowledgment
-{
-    
-}
+namespace Web.MQTT;
+
+public sealed record MqttSwitchAcknowledgement(
+    [property: JsonRequired] long CommandId,
+    [property: JsonRequired] int AttemptNumber,
+    [property: JsonRequired] string Action,
+    [property: JsonRequired] bool IsOn,
+    [property: JsonRequired] bool Success,
+    string? Error);

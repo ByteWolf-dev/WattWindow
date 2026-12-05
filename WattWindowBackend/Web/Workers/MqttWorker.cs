@@ -20,6 +20,8 @@ public class MqttWorker : BackgroundService
     {
         bool subscribed = false;
 
+        _logger.LogInformation("MQTT worker started.");
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -28,7 +30,8 @@ public class MqttWorker : BackgroundService
                 {
                     subscribed = false;
 
-                    await _mqttService.ConnectAsync(stoppingToken);
+                    await _mqttService.ConnectAsync(
+                        stoppingToken);
                 }
 
                 if (!subscribed)
@@ -38,10 +41,17 @@ public class MqttWorker : BackgroundService
                         stoppingToken);
 
                     await _mqttService.SubscribeAsync(
+                        "wattwindow/plugs/+/ack",
+                        stoppingToken);
+
+                    await _mqttService.SubscribeAsync(
                         "wattwindow/test",
                         stoppingToken);
 
                     subscribed = true;
+
+                    _logger.LogInformation(
+                        "All MQTT subscriptions initialized.");
                 }
             }
             catch (OperationCanceledException)
@@ -54,12 +64,23 @@ public class MqttWorker : BackgroundService
                 subscribed = false;
 
                 _logger.LogError(
-                    ex, "MQTT connection or subscription failed.");
+                    ex,
+                    "MQTT connection or subscription failed.");
             }
 
-            await Task.Delay(
-                TimeSpan.FromSeconds(5),
-                stoppingToken);
+            try
+            {
+                await Task.Delay(
+                    TimeSpan.FromSeconds(5),
+                    stoppingToken);
+            }
+            catch (OperationCanceledException)
+                when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
         }
+
+        _logger.LogInformation("MQTT worker stopped.");
     }
 }

@@ -1,146 +1,129 @@
-﻿using MQTTnet;
+﻿using System.Text.Json;
+using System.Threading.Channels;
+using Domain;
+using Microsoft.EntityFrameworkCore;
+using MQTTnet;
 using MQTTnet.Protocol;
+using Web.MQTT;
+using Web.Services;
 
 namespace Web.Workers;
 
 public class SimulatedSmartPlugWorker : BackgroundService
 {
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<SimulatedSmartPlugWorker> _logger;
 
-    private const string CommandTopic =
-        "wattwindow/plugs/1/set";
-
-    private const string StateTopic =
-        "wattwindow/plugs/1/state";
-
-    private bool _isOn;
+    private readonly Dictionary<long, bool> _states = new();
 
     public SimulatedSmartPlugWorker(
+        IServiceScopeFactory scopeFactory,
         ILogger<SimulatedSmartPlugWorker> logger)
     {
+        _scopeFactory = scopeFactory;
         _logger = logger;
     }
+
+    private sealed record IncomingCommand(
+        string Topic,
+        string Payload);
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
         var factory = new MqttClientFactory();
 
-        using var client = factory.CreateMqttClient();
-
-        var options = new MqttClientOptionsBuilder()
-            .WithTcpServer("127.0.0.1", 1883)
-            .WithClientId("wattwindow-simulated-plug-1")
-            .WithCleanSession()
-            .Build();
-
-        client.ApplicationMessageReceivedAsync += async args =>
-        {
-            if (args.ApplicationMessage.Topic != CommandTopic)
-                return;
-
-            var payload = args.ApplicationMessage
-                .ConvertPayloadToString()
-                .Trim()
-                .ToUpperInvariant();
-
-            switch (payload)
-            {
-                case "ON":
-                    _isOn = true;
-                    break;
-
-                case "OFF":
-                    _isOn = false;
-                    break;
-
-                default:
-                    _logger.LogWarning(
-                        "Invalid plug command: {Command}",
-                        payload);
-                    return;
-            }
-
-            _logger.LogInformation(
-                "Simulated plug received command: {Command}",
-                payload);
-
-            // Queue the state response instead of waiting for
-            // a QoS 1 acknowledgement inside the receive handler.
-            await Task.CompletedTask;
-        };
-
-        // State publication is handled outside the receive callback.
-        bool? lastPublishedState = null;
-        bool subscribed = false;
-
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                if (!client.IsConnected)
+                using var client = factory.CreateMqttClient();
+
+                var queue =
+                    Channel.CreateBounded<IncomingCommand>(128);
+
+                client.ApplicationMessageReceivedAsync += args =>
                 {
-                    subscribed = false;
-                    lastPublishedState = null;
+                    if (args.ApplicationMessage.Retain)
+                        return Task.CompletedTask;
 
-                    await client.ConnectAsync(
-                        options, stoppingToken);
+                    var message = new IncomingCommand(
+                        args.ApplicationMessage.Topic,
+                        args.ApplicationMessage
+                            .ConvertPayloadToString()
+                        ?? string.Empty);
 
-                    _logger.LogInformation(
-                        "Simulated smart plug connected.");
-                }
-
-                if (!subscribed)
-                {
-                    var subscription =
-                        new MqttClientSubscribeOptionsBuilder()
-                            .WithTopicFilter(filter => filter
-                                .WithTopic(CommandTopic)
-                                .WithQualityOfServiceLevel(
-                                    MqttQualityOfServiceLevel.AtLeastOnce))
-                            .Build();
-
-                    var result = await client.SubscribeAsync(
-                        subscription, stoppingToken);
-
-                    if (result.Items.Any(
-                        i => (int)i.ResultCode >= 128))
+                    if (!queue.Writer.TryWrite(message))
                     {
-                        throw new InvalidOperationException(
-                            "Plug subscription failed.");
+                        _logger.LogWarning(
+                            "Simulator command queue is full.");
                     }
 
-                    subscribed = true;
-                }
+                    return Task.CompletedTask;
+                };
 
-                var state = _isOn;
+                var options = new MqttClientOptionsBuilder()
+                    .WithTcpServer("127.0.0.1", 1883)
+                    .WithClientId("wattwindow-plug-simulator")
+                    .WithCleanSession()
+                    .Build();
 
-                if (lastPublishedState != state)
+                await client.ConnectAsync(
+                    options,
+                    stoppingToken);
+
+                if (!client.IsConnected)
                 {
-                    var message =
-                        new MqttApplicationMessageBuilder()
-                            .WithTopic(StateTopic)
-                            .WithPayload(state ? "ON" : "OFF")
-                            .WithQualityOfServiceLevel(
-                                MqttQualityOfServiceLevel.AtLeastOnce)
-                            .WithRetainFlag(true)
-                            .Build();
-
-                    var result = await client.PublishAsync(
-                        message, stoppingToken);
-
-                    if (!result.IsSuccess)
-                        throw new InvalidOperationException(
-                            "State publication failed.");
-
-                    lastPublishedState = state;
-
-                    _logger.LogInformation(
-                        "Simulated plug state: {State}",
-                        state ? "ON" : "OFF");
+                    throw new InvalidOperationException(
+                        "Simulator connection failed.");
                 }
 
-                await Task.Delay(250, stoppingToken);
+                var subscription =
+                    new MqttClientSubscribeOptionsBuilder()
+                        .WithTopicFilter(filter => filter
+                            .WithTopic("wattwindow/plugs/+/set")
+                            .WithQualityOfServiceLevel(
+                                MqttQualityOfServiceLevel.AtLeastOnce))
+                        .Build();
+
+                var result = await client.SubscribeAsync(
+                    subscription,
+                    stoppingToken);
+
+                if (result.Items.Any(
+                        item => (int)item.ResultCode >= 128))
+                {
+                    throw new InvalidOperationException(
+                        "Simulator subscription failed.");
+                }
+
+                _logger.LogInformation(
+                    "Multi-device smart plug simulator connected.");
+
+                _logger.LogInformation(
+                    "Simulator subscribed to wattwindow/plugs/+/set");
+
+                await PublishInitialStatesAsync(
+                    client,
+                    stoppingToken);
+
+                while (client.IsConnected &&
+                       !stoppingToken.IsCancellationRequested)
+                {
+                    if (queue.Reader.TryRead(out var command))
+                    {
+                        await ProcessCommandAsync(
+                            client,
+                            command,
+                            stoppingToken);
+                    }
+                    else
+                    {
+                        await Task.Delay(
+                            100,
+                            stoppingToken);
+                    }
+                }
             }
             catch (OperationCanceledException)
                 when (stoppingToken.IsCancellationRequested)
@@ -149,13 +132,292 @@ public class SimulatedSmartPlugWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(
-                    ex, "Simulated smart plug failed.");
+                _logger.LogWarning(
+                    ex,
+                    "Simulator connection or processing failed.");
+            }
 
+            try
+            {
                 await Task.Delay(
                     TimeSpan.FromSeconds(5),
                     stoppingToken);
             }
+            catch (OperationCanceledException)
+                when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task PublishInitialStatesAsync(
+        IMqttClient client,
+        CancellationToken cancellationToken)
+    {
+        await using var scope =
+            _scopeFactory.CreateAsyncScope();
+
+        var context = scope.ServiceProvider
+            .GetRequiredService<WattWindowDbContext>();
+
+        var plugs = await context.SmartPlugs
+            .AsNoTracking()
+            .Where(p => p.IsSimulated)
+            .Select(p => new
+            {
+                p.Id,
+                p.StateTopic
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var plug in plugs)
+        {
+            _states.TryGetValue(
+                plug.Id,
+                out var isOn);
+
+            await PublishAsync(
+                client,
+                plug.StateTopic,
+                isOn ? "ON" : "OFF",
+                true,
+                cancellationToken);
+        }
+
+        _logger.LogInformation(
+            "Published initial states for {Count} simulated plugs.",
+            plugs.Count);
+    }
+
+    private async Task ProcessCommandAsync(
+        IMqttClient client,
+        IncomingCommand message,
+        CancellationToken cancellationToken)
+    {
+        await using var scope =
+            _scopeFactory.CreateAsyncScope();
+
+        var context = scope.ServiceProvider
+            .GetRequiredService<WattWindowDbContext>();
+
+        var plug = await context.SmartPlugs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => p.CommandTopic == message.Topic &&
+                     p.IsSimulated,
+                cancellationToken);
+
+        if (plug == null)
+        {
+            _logger.LogWarning(
+                "Unknown simulated plug: {Topic}",
+                message.Topic);
+
+            return;
+        }
+
+        var guard = scope.ServiceProvider
+            .GetRequiredService<SimulatorCommandGuard>();
+
+        _states.TryGetValue(
+            plug.Id,
+            out var isOn);
+
+        var payload = message.Payload.Trim();
+
+        var manualAction = payload.ToUpperInvariant();
+
+        // Handle manual ON/OFF commands.
+
+        if (manualAction is "ON" or "OFF")
+        {
+            if (await guard.HasActiveRunAsync(
+                    plug.Id,
+                    cancellationToken))
+            {
+                _logger.LogWarning(
+                    "Manual command rejected: plug {PlugId} " +
+                    "has an active scheduled run.",
+                    plug.Id);
+
+                return;
+            }
+
+            if (manualAction == "ON" && !plug.IsEnabled)
+                return;
+
+            isOn = manualAction == "ON";
+
+            _states[plug.Id] = isOn;
+
+            await PublishAsync(
+                client,
+                plug.StateTopic,
+                isOn ? "ON" : "OFF",
+                true,
+                cancellationToken);
+
+            _logger.LogInformation(
+                "Manual command: plug {PlugId} is {State}",
+                plug.Id,
+                isOn ? "ON" : "OFF");
+
+            return;
+        }
+
+        // Deserialize scheduled JSON commands.
+
+        MqttSwitchRequest? request;
+
+        try
+        {
+            request =
+                JsonSerializer.Deserialize<MqttSwitchRequest>(
+                    payload,
+                    MqttCommandProtocol.JsonOptions);
+        }
+        catch (JsonException)
+        {
+            _logger.LogWarning(
+                "Invalid MQTT command JSON.");
+
+            return;
+        }
+
+        if (request == null ||
+            request.CommandId <= 0 ||
+            request.AttemptNumber <= 0)
+        {
+            return;
+        }
+
+        string? error = null;
+
+        // Validate the action and expiration.
+
+        if (request.Action is not ("ON" or "OFF"))
+        {
+            error = "Unsupported command action.";
+        }
+        else if (request.Action == "ON")
+        {
+            if (!plug.IsEnabled)
+            {
+                error = "Smart plug is disabled.";
+            }
+            else if (!request.ExpiresAtUtc.HasValue ||
+                     request.ExpiresAtUtc.Value.Kind !=
+                         DateTimeKind.Utc ||
+                     request.ExpiresAtUtc.Value <= DateTime.UtcNow)
+            {
+                error =
+                    "ON command has expired or has invalid expiry.";
+            }
+        }
+
+        // Validate the command against the current database state.
+
+        if (error == null)
+        {
+            error = await guard.ValidateScheduledAsync(
+                plug.Id,
+                plug.UserId,
+                request,
+                cancellationToken);
+        }
+
+        // Execute only successfully validated commands.
+
+        if (error == null)
+        {
+            isOn = request.Action == "ON";
+
+            _states[plug.Id] = isOn;
+
+            _logger.LogInformation(
+                "Simulated plug {PlugId}: command {CommandId}, " +
+                "attempt {AttemptNumber}, state {State}",
+                plug.Id,
+                request.CommandId,
+                request.AttemptNumber,
+                isOn ? "ON" : "OFF");
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Simulator rejected command {CommandId}: {Error}",
+                request.CommandId,
+                error);
+        }
+
+        // Publish the current device state.
+
+        await PublishAsync(
+            client,
+            plug.StateTopic,
+            isOn ? "ON" : "OFF",
+            true,
+            cancellationToken);
+
+        // Create the correlated acknowledgement.
+
+        var acknowledgement =
+            new MqttSwitchAcknowledgement(
+                request.CommandId,
+                request.AttemptNumber,
+                request.Action,
+                isOn,
+                error == null,
+                error);
+
+        var acknowledgementPayload =
+            JsonSerializer.Serialize(
+                acknowledgement,
+                MqttCommandProtocol.JsonOptions);
+
+        var acknowledgementTopic =
+            plug.CommandTopic[..^4] + "/ack";
+
+        // Acknowledgements must not be retained.
+
+        await PublishAsync(
+            client,
+            acknowledgementTopic,
+            acknowledgementPayload,
+            false,
+            cancellationToken);
+
+        _logger.LogInformation(
+            "Published acknowledgement for command {CommandId}. " +
+            "Success: {Success}",
+            request.CommandId,
+            error == null);
+    }
+
+    private static async Task PublishAsync(
+        IMqttClient client,
+        string topic,
+        string payload,
+        bool retain,
+        CancellationToken cancellationToken)
+    {
+        var message = new MqttApplicationMessageBuilder()
+            .WithTopic(topic)
+            .WithPayload(payload)
+            .WithQualityOfServiceLevel(
+                MqttQualityOfServiceLevel.AtLeastOnce)
+            .WithRetainFlag(retain)
+            .Build();
+
+        var result = await client.PublishAsync(
+            message,
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            throw new InvalidOperationException(
+                $"Simulator failed to publish to {topic}.");
         }
     }
 }

@@ -1,5 +1,7 @@
-﻿using MQTTnet;
+﻿using System.Text.Json;
+using MQTTnet;
 using MQTTnet.Protocol;
+using Web.Services;
 
 namespace Web.MQTT;
 
@@ -7,14 +9,18 @@ public class MqttService : IDisposable
 {
     private readonly IMqttClient _client;
     private readonly ILogger<MqttService> _logger;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
 
     public bool IsConnected => _client.IsConnected;
 
-    public MqttService(ILogger<MqttService> logger)
+    public MqttService(
+        ILogger<MqttService> logger,
+        IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
+        _scopeFactory = scopeFactory;
 
         var factory = new MqttClientFactory();
 
@@ -106,20 +112,89 @@ public class MqttService : IDisposable
             "Subscribed to {Topic}", topic);
     }
 
-    private Task OnMessageReceivedAsync(
-        MqttApplicationMessageReceivedEventArgs args)
+    private async Task OnMessageReceivedAsync(
+    MqttApplicationMessageReceivedEventArgs args)
+{
+    var topic = args.ApplicationMessage.Topic;
+
+    var payload =
+        args.ApplicationMessage.ConvertPayloadToString()
+        ?? string.Empty;
+
+    _logger.LogInformation(
+        "Received: {Topic} - {Payload}",
+        topic,
+        payload);
+
+    if (!topic.StartsWith(
+            "wattwindow/plugs/",
+            StringComparison.Ordinal))
     {
-        var topic = args.ApplicationMessage.Topic;
-
-        var payload = args.ApplicationMessage
-            .ConvertPayloadToString();
-
-        _logger.LogInformation(
-            "Received: {Topic} - {Payload}",
-            topic, payload);
-
-        return Task.CompletedTask;
+        return;
     }
+
+    try
+    {
+        await using var scope =
+            _scopeFactory.CreateAsyncScope();
+
+        if (topic.EndsWith(
+                "/state",
+                StringComparison.Ordinal))
+        {
+            var stateService = scope.ServiceProvider
+                .GetRequiredService<SmartPlugStateService>();
+
+            await stateService.HandleStateAsync(
+                topic,
+                payload);
+        }
+        else if (topic.EndsWith(
+                     "/ack",
+                     StringComparison.Ordinal))
+        {
+            if (args.ApplicationMessage.Retain)
+            {
+                _logger.LogWarning(
+                    "Ignoring retained acknowledgement.");
+
+                return;
+            }
+
+            var acknowledgement =
+                JsonSerializer
+                    .Deserialize<MqttSwitchAcknowledgement>(
+                        payload,
+                        MqttCommandProtocol.JsonOptions);
+
+            if (acknowledgement == null)
+                return;
+
+            var acknowledgementService =
+                scope.ServiceProvider
+                    .GetRequiredService<
+                        SwitchCommandAcknowledgementService>();
+
+            await acknowledgementService.HandleAsync(
+                topic,
+                acknowledgement);
+        }
+    }
+    catch (JsonException ex)
+    {
+        _logger.LogWarning(
+            ex,
+            "Invalid acknowledgement JSON on {Topic}.",
+            topic);
+    }
+    catch (Exception ex)
+    {
+        _logger.LogError(
+            ex,
+            "Failed to process MQTT message: {Topic}",
+            topic);
+    }
+}
 
     public void Dispose()
     {

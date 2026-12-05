@@ -1,6 +1,9 @@
-﻿namespace Web.MQTT;
+﻿using System.Text.Json;
 
-public class MqttCommandProtocol
+namespace Web.MQTT;
+
+public static class MqttCommandProtocol
 {
-    
+    public static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web);
 }

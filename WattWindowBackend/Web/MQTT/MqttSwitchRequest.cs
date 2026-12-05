@@ -1,6 +1,7 @@
 ﻿namespace Web.MQTT;
 
-public class MqttSwitchRequest
-{
-    
-}
+public sealed record MqttSwitchRequest(
+    long CommandId,
+    int AttemptNumber,
+    string Action,
+    DateTime? ExpiresAtUtc);

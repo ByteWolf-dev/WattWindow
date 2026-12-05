@@ -1,61 +1,173 @@
-﻿using Domain.model.enums;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Web.Dtos;
+using Web.Services;
 
-public async Task<ScheduledRunDto?> CancelAsync(
-    long userId,
-    long id,
-    CancellationToken cancellationToken = default)
+namespace Web.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+[AutoValidateAntiforgeryToken]
+public class ScheduledRunController : ControllerBase
 {
-    await using var transaction =
-        await _context.Database.BeginTransactionAsync(
-            IsolationLevel.Serializable,
+    private readonly ScheduledRunService _service;
+
+    public ScheduledRunController(
+        ScheduledRunService service)
+    {
+        _service = service;
+    }
+
+    private bool TryGetUserId(out long userId)
+    {
+        return long.TryParse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier),
+            out userId) && userId > 0;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<ScheduledRunDto>>> GetAll(
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var runs = await _service.GetAllAsync(
+            userId,
             cancellationToken);
 
-    var run = await _context.ScheduledRuns
-        .Include(r => r.SwitchCommands)
-        .FirstOrDefaultAsync(
-            r => r.Id == id &&
-                 r.Appliance.UserId == userId,
+        return Ok(runs);
+    }
+
+    [HttpGet("{id:long}")]
+    public async Task<ActionResult<ScheduledRunDto>> GetById(
+        long id,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        var run = await _service.GetByIdAsync(
+            userId,
+            id,
             cancellationToken);
 
-    if (run == null)
-        return null;
+        if (run == null)
+            return NotFound();
 
-    if (run.Status == ScheduledRunStatus.Cancelled)
-        return run.Adapt<ScheduledRunDto>();
-
-    if (run.Status != ScheduledRunStatus.Scheduled &&
-        run.Status != ScheduledRunStatus.Pending)
-    {
-        throw new InvalidOperationException(
-            "Only pending or scheduled runs can be cancelled.");
+        return Ok(run);
     }
 
-    if (run.StartUtc <= DateTime.UtcNow)
+    [HttpPost]
+    public async Task<ActionResult<ScheduledRunDto>> Create(
+        [FromBody] CreateScheduledRunDto request,
+        CancellationToken cancellationToken)
     {
-        throw new InvalidOperationException(
-            "The scheduled start time has already been reached.");
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        if (!request.Date.HasValue)
+            return BadRequest("A date must be provided.");
+
+        try
+        {
+            var run = await _service.CreateAsync(
+                userId,
+                request.ApplianceId,
+                request.Date.Value,
+                cancellationToken);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = run.Id },
+                run);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (PostgresException ex)
+            when (ex.SqlState ==
+                  PostgresErrorCodes.SerializationFailure)
+        {
+            return Conflict(
+                "A concurrent scheduling operation occurred. " +
+                "Please try again.");
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.SerializationFailure
+            })
+        {
+            return Conflict(
+                "A concurrent scheduling operation occurred. " +
+                "Please try again.");
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.ForeignKeyViolation
+            })
+        {
+            return Conflict(
+                "A referenced resource is no longer available.");
+        }
     }
 
-    if (run.SwitchCommands.Any(c =>
-            c.Status != SwitchCommandStatus.Pending ||
-            c.AttemptCount > 0))
+    [HttpPost("{id:long}/cancel")]
+    public async Task<ActionResult<ScheduledRunDto>> Cancel(
+        long id,
+        CancellationToken cancellationToken)
     {
-        throw new InvalidOperationException(
-            "Command execution has already started.");
+        if (!TryGetUserId(out var userId))
+            return Unauthorized();
+
+        try
+        {
+            var run = await _service.CancelAsync(
+                userId,
+                id,
+                cancellationToken);
+
+            if (run == null)
+                return NotFound();
+
+            return Ok(run);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (PostgresException ex)
+            when (ex.SqlState ==
+                  PostgresErrorCodes.SerializationFailure)
+        {
+            return Conflict(
+                "The scheduled run was modified concurrently. " +
+                "Please try again.");
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.SerializationFailure
+            })
+        {
+            return Conflict(
+                "The scheduled run was modified concurrently. " +
+                "Please try again.");
+        }
     }
-
-    run.Status = ScheduledRunStatus.Cancelled;
-
-    foreach (var command in run.SwitchCommands)
-    {
-        command.Status = SwitchCommandStatus.Cancelled;
-        command.NextAttemptAtUtc = null;
-    }
-
-    await _context.SaveChangesAsync(cancellationToken);
-
-    await transaction.CommitAsync(cancellationToken);
-
-    return run.Adapt<ScheduledRunDto>();
 }
