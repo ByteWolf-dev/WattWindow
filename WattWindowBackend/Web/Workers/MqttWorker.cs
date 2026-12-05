@@ -7,6 +7,12 @@ public class MqttWorker : BackgroundService
     private readonly MqttService _mqttService;
     private readonly ILogger<MqttWorker> _logger;
 
+    private static readonly TimeSpan PollInterval =
+        TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan ConnectionTimeout =
+        TimeSpan.FromSeconds(10);
+
     public MqttWorker(
         MqttService mqttService,
         ILogger<MqttWorker> logger)
@@ -18,69 +24,55 @@ public class MqttWorker : BackgroundService
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        bool subscribed = false;
+        _logger.LogInformation(
+            "MQTT worker started.");
 
-        _logger.LogInformation("MQTT worker started.");
-
-        while (!stoppingToken.IsCancellationRequested)
+        try
         {
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                if (!_mqttService.IsConnected)
+                try
                 {
-                    subscribed = false;
+                    using var timeout =
+                        CancellationTokenSource
+                            .CreateLinkedTokenSource(
+                                stoppingToken);
+
+                    timeout.CancelAfter(ConnectionTimeout);
 
                     await _mqttService.ConnectAsync(
-                        stoppingToken);
+                        timeout.Token);
                 }
-
-                if (!subscribed)
+                catch (OperationCanceledException)
+                    when (stoppingToken.IsCancellationRequested)
                 {
-                    await _mqttService.SubscribeAsync(
-                        "wattwindow/plugs/+/state",
-                        stoppingToken);
-
-                    await _mqttService.SubscribeAsync(
-                        "wattwindow/plugs/+/ack",
-                        stoppingToken);
-
-                    await _mqttService.SubscribeAsync(
-                        "wattwindow/test",
-                        stoppingToken);
-
-                    subscribed = true;
-
-                    _logger.LogInformation(
-                        "All MQTT subscriptions initialized.");
+                    break;
                 }
-            }
-            catch (OperationCanceledException)
-                when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                subscribed = false;
+                catch (OperationCanceledException)
+                {
+                    _logger.LogWarning(
+                        "MQTT connection initialization timed out.");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(
+                        ex,
+                        "MQTT connection or subscription failed.");
+                }
 
-                _logger.LogError(
-                    ex,
-                    "MQTT connection or subscription failed.");
-            }
-
-            try
-            {
                 await Task.Delay(
-                    TimeSpan.FromSeconds(5),
+                    PollInterval,
                     stoppingToken);
             }
-            catch (OperationCanceledException)
-                when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
         }
-
-        _logger.LogInformation("MQTT worker stopped.");
+        catch (OperationCanceledException)
+            when (stoppingToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            _logger.LogInformation(
+                "MQTT worker stopped.");
+        }
     }
 }

@@ -87,7 +87,7 @@ public class SchedulerWorker : BackgroundService
     private async Task ProcessNextCommandAsync(
         CancellationToken stoppingToken)
     {
-        if (!_mqttService.IsConnected)
+        if (!_mqttService.IsReady)
             return;
 
         await using var scope =
