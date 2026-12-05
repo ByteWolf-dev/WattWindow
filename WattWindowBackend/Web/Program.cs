@@ -166,6 +166,18 @@ public class Program
 
         builder.Services.AddScoped<ApplianceService>();
 
+        builder.Services.AddScoped<SavingsService>();
+        builder.Services.AddScoped<StatisticsService>();
+
+        builder.Services.AddScoped<AchievementService>();
+
+        if (builder.Configuration.GetValue<bool>(
+                "Achievements:Enabled", true))
+        {
+            builder.Services
+                .AddHostedService<AchievementWorker>();
+        }
+
         builder.Services.AddScoped<ScheduledRunService>();
 
         builder.Services.AddScoped<SwitchCommandService>();
