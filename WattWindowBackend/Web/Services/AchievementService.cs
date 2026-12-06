@@ -1,5 +1,6 @@
 ﻿using Domain;
 using Domain.enums;
+using Domain.model;
 using Domain.model.enums;
 using Microsoft.EntityFrameworkCore;
 using Web.Dtos;
@@ -127,6 +128,54 @@ public sealed class AchievementService
             .Select(a => a.Achievement.Code)
             .ToListAsync(cancellationToken);
 
+        return await AwardAsync(
+            metrics,
+            existingCodes,
+            cancellationToken);
+    }
+
+    public async Task<int> EvaluateAllUsersAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureCatalogAsync(cancellationToken);
+
+        // Two queries for all users per run, instead of two per user.
+        var allMetrics = await MetricsByUser(
+                _context.ScheduledRuns)
+            .ToListAsync(cancellationToken);
+
+        var existingCodes = (await _context.UserAchievements
+                .AsNoTracking()
+                .Select(a => new
+                {
+                    a.UserId,
+                    a.Achievement.Code
+                })
+                .ToListAsync(cancellationToken))
+            .ToLookup(a => a.UserId, a => a.Code);
+
+        var awardedCount = 0;
+
+        foreach (var metrics in allMetrics)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            awardedCount += await AwardAsync(
+                metrics,
+                existingCodes[metrics.UserId],
+                cancellationToken);
+        }
+
+        return awardedCount;
+    }
+
+    private async Task<int> AwardAsync(
+        AchievementMetrics metrics,
+        IEnumerable<string> existingCodes,
+        CancellationToken cancellationToken)
+    {
+        var userId = metrics.UserId;
+
         var unlocked = existingCodes.ToHashSet(
             StringComparer.Ordinal);
 
@@ -174,57 +223,39 @@ public sealed class AchievementService
         return awardedCount;
     }
 
-    public async Task<int> EvaluateAllUsersAsync(
-        CancellationToken cancellationToken = default)
-    {
-        await EnsureCatalogAsync(cancellationToken);
-
-        var userIds = await _context.ScheduledRuns
-            .AsNoTracking()
-            .Where(r =>
-                r.Status == ScheduledRunStatus.Completed)
-            .Select(r => r.Appliance.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        var awardedCount = 0;
-
-        foreach (var userId in userIds)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            awardedCount += await EvaluateUserAsync(
-                userId,
-                cancellationToken);
-        }
-
-        return awardedCount;
-    }
-
     private async Task<AchievementMetrics> GetMetricsAsync(
         long userId,
         CancellationToken cancellationToken)
     {
-        var metrics = await _context.ScheduledRuns
+        var metrics = await MetricsByUser(
+                _context.ScheduledRuns.Where(r =>
+                    r.Appliance.UserId == userId))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return metrics ?? new AchievementMetrics(
+            userId,
+            0,
+            0m,
+            0m);
+    }
+
+    private static IQueryable<AchievementMetrics> MetricsByUser(
+        IQueryable<ScheduledRun> runs)
+    {
+        return runs
             .AsNoTracking()
             .Where(r =>
-                r.Appliance.UserId == userId &&
                 r.Status == ScheduledRunStatus.Completed)
-            .GroupBy(r => 1)
+            .GroupBy(r => r.Appliance.UserId)
             .Select(group => new AchievementMetrics(
+                group.Key,
                 group.Count(),
                 group.Sum(r =>
                     r.BaselineCostEur -
                     r.EstimatedCostEur),
                 group.Sum(r =>
                     (decimal)r.PowerWatts *
-                    r.RuntimeMinutes) / 60000m))
-            .SingleOrDefaultAsync(cancellationToken);
-
-        return metrics ?? new AchievementMetrics(
-            0,
-            0m,
-            0m);
+                    r.RuntimeMinutes) / 60000m));
     }
 
     private static decimal GetMetricValue(
@@ -248,6 +279,7 @@ public sealed class AchievementService
     }
 
     private sealed record AchievementMetrics(
+        long UserId,
         int CompletedRuns,
         decimal EstimatedSavingsEur,
         decimal EstimatedEnergyKwh);
