@@ -1,5 +1,7 @@
 using Domain;
 using Domain.model;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -20,7 +22,19 @@ public sealed class WattWindowApiFactory
         new PostgreSqlBuilder("postgres:17-alpine")
             .Build();
 
+    private readonly IContainer _broker =
+        new ContainerBuilder("eclipse-mosquitto:2")
+            .WithPortBinding(1883, true)
+            .WithCommand("mosquitto", "-c", "/mosquitto-no-auth.conf")
+            .WithWaitStrategy(Wait.ForUnixContainer()
+                .UntilMessageIsLogged("mosquitto version .* running"))
+            .Build();
+
     public FakeAwattarClient Awattar { get; } = new();
+
+    public string MqttHost => _broker.Hostname;
+
+    public int MqttPort => _broker.GetMappedPublicPort(1883);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -29,6 +43,9 @@ public sealed class WattWindowApiFactory
         builder.UseSetting(
             "ConnectionStrings:DefaultConnection",
             _database.GetConnectionString());
+
+        builder.UseSetting("Mqtt:Host", MqttHost);
+        builder.UseSetting("Mqtt:Port", MqttPort.ToString());
 
         builder.UseSetting("Achievements:Enabled", "false");
         builder.UseSetting("Scheduler:Enabled", "false");
@@ -52,6 +69,7 @@ public sealed class WattWindowApiFactory
     public async Task InitializeAsync()
     {
         await _database.StartAsync();
+        await _broker.StartAsync();
 
         await using var scope = Services.CreateAsyncScope();
 
@@ -65,6 +83,7 @@ public sealed class WattWindowApiFactory
     {
         await base.DisposeAsync();
         await _database.DisposeAsync();
+        await _broker.DisposeAsync();
     }
 
     public async Task UseDbAsync(Func<WattWindowDbContext, Task> action)

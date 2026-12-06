@@ -11,6 +11,9 @@ public class MqttService : IDisposable
     private readonly ILogger<MqttService> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
 
+    private readonly string _host;
+    private readonly int _port;
+
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
 
     private volatile bool _subscriptionsReady;
@@ -29,10 +32,14 @@ public class MqttService : IDisposable
 
     public MqttService(
         ILogger<MqttService> logger,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        IConfiguration configuration)
     {
         _logger = logger;
         _scopeFactory = scopeFactory;
+
+        _host = configuration["Mqtt:Host"] ?? "127.0.0.1";
+        _port = configuration.GetValue("Mqtt:Port", 1883);
 
         var factory = new MqttClientFactory();
 
@@ -65,7 +72,7 @@ public class MqttService : IDisposable
             _subscriptionsReady = false;
 
             var options = new MqttClientOptionsBuilder()
-                .WithTcpServer("127.0.0.1", 1883)
+                .WithTcpServer(_host, _port)
                 .WithClientId("wattwindow-backend")
                 .WithCleanSession()
                 .Build();
