@@ -1,5 +1,4 @@
-﻿using System.Data;
-using Core;
+﻿using Core;
 using Domain;
 using Domain.enums;
 using Domain.model;
@@ -62,17 +61,25 @@ public class ScheduledRunService
         return run?.Adapt<ScheduledRunDto>();
     }
 
-    public async Task<ScheduledRunDto> CreateAsync(
+    public Task<ScheduledRunDto> CreateAsync(
         long userId,
         long applianceId,
         DateOnly date,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken);
+        return SerializableTransaction.RunAsync(
+            _context,
+            () => CreateInTransactionAsync(
+                userId, applianceId, date, cancellationToken),
+            cancellationToken);
+    }
 
+    private async Task<ScheduledRunDto> CreateInTransactionAsync(
+        long userId,
+        long applianceId,
+        DateOnly date,
+        CancellationToken cancellationToken)
+    {
         var appliance = await _context.Appliances
             .AsNoTracking()
             .Include(a => a.SmartPlug)
@@ -219,21 +226,26 @@ public class ScheduledRunService
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
-
         return run.Adapt<ScheduledRunDto>();
     }
     
-    public async Task<ScheduledRunDto?> CancelAsync(
+    public Task<ScheduledRunDto?> CancelAsync(
         long userId,
         long id,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken);
+        return SerializableTransaction.RunAsync(
+            _context,
+            () => CancelInTransactionAsync(
+                userId, id, cancellationToken),
+            cancellationToken);
+    }
 
+    private async Task<ScheduledRunDto?> CancelInTransactionAsync(
+        long userId,
+        long id,
+        CancellationToken cancellationToken)
+    {
         var run = await _context.ScheduledRuns
             .Include(r => r.SwitchCommands)
             .FirstOrDefaultAsync(
@@ -277,8 +289,6 @@ public class ScheduledRunService
         }
 
         await _context.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
 
         return run.Adapt<ScheduledRunDto>();
     }

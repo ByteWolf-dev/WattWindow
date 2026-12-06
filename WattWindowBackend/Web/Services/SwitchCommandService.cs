@@ -1,5 +1,4 @@
-﻿using System.Data;
-using Domain;
+﻿using Domain;
 using Domain.enums;
 using Domain.model.enums;
 using Microsoft.EntityFrameworkCore;
@@ -21,15 +20,21 @@ public class SwitchCommandService
         _context = context;
     }
 
-    public async Task<SwitchCommandDispatch?> ClaimNextAsync(
+    public Task<SwitchCommandDispatch?> ClaimNextAsync(
         CancellationToken cancellationToken = default,
         long? onlyRunId = null)
     {
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken);
+        return SerializableTransaction.RunAsync(
+            _context,
+            () => ClaimNextInTransactionAsync(
+                cancellationToken, onlyRunId),
+            cancellationToken);
+    }
 
+    private async Task<SwitchCommandDispatch?> ClaimNextInTransactionAsync(
+        CancellationToken cancellationToken,
+        long? onlyRunId)
+    {
         var now = DateTime.UtcNow;
 
         var command = await _context.SwitchCommands
@@ -112,9 +117,6 @@ public class SwitchCommandService
                 await _context.SaveChangesAsync(
                     cancellationToken);
 
-                await transaction.CommitAsync(
-                    cancellationToken);
-
                 return null;
             }
 
@@ -144,9 +146,6 @@ public class SwitchCommandService
                     now + RetryDelay;
 
                 await _context.SaveChangesAsync(
-                    cancellationToken);
-
-                await transaction.CommitAsync(
                     cancellationToken);
 
                 return null;
@@ -179,9 +178,6 @@ public class SwitchCommandService
                     ScheduledRunStatus.Failed;
 
                 await _context.SaveChangesAsync(
-                    cancellationToken);
-
-                await transaction.CommitAsync(
                     cancellationToken);
 
                 return null;
@@ -218,9 +214,6 @@ public class SwitchCommandService
                 await _context.SaveChangesAsync(
                     cancellationToken);
 
-                await transaction.CommitAsync(
-                    cancellationToken);
-
                 return null;
             }
         }
@@ -234,9 +227,6 @@ public class SwitchCommandService
         command.LastError = null;
 
         await _context.SaveChangesAsync(
-            cancellationToken);
-
-        await transaction.CommitAsync(
             cancellationToken);
 
         return new SwitchCommandDispatch(

@@ -1,5 +1,4 @@
-﻿using System.Data;
-using Domain;
+﻿using Domain;
 using Domain.enums;
 using Domain.model.enums;
 using Microsoft.EntityFrameworkCore;
@@ -36,11 +35,23 @@ public class SwitchCommandAcknowledgementService
             return;
         }
 
-        await using var transaction =
-            await _context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken);
+        await SerializableTransaction.RunAsync(
+            _context,
+            async () =>
+            {
+                await HandleInTransactionAsync(
+                    topic, acknowledgement, cancellationToken);
 
+                return true;
+            },
+            cancellationToken);
+    }
+
+    private async Task HandleInTransactionAsync(
+        string topic,
+        MqttSwitchAcknowledgement acknowledgement,
+        CancellationToken cancellationToken)
+    {
         var command = await _context.SwitchCommands
             .Include(c => c.ScheduledRun)
                 .ThenInclude(r => r.SmartPlug)
@@ -169,9 +180,6 @@ public class SwitchCommandAcknowledgementService
             await _context.SaveChangesAsync(
                 cancellationToken);
 
-            await transaction.CommitAsync(
-                cancellationToken);
-
             _logger.LogWarning(
                 "Device rejected command {CommandId}: {Error}",
                 command.Id,
@@ -223,9 +231,6 @@ public class SwitchCommandAcknowledgementService
         }
 
         await _context.SaveChangesAsync(
-            cancellationToken);
-
-        await transaction.CommitAsync(
             cancellationToken);
 
         _logger.LogInformation(

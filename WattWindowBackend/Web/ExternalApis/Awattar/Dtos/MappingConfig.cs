@@ -95,5 +95,9 @@ public static class MappingConfig
             .Map(
                 dest => dest.Status,
                 src => src.Status.ToString());
+
+        // Mapster compiles lazily on first Adapt and that is not thread-safe:
+        // concurrent first requests failed with CompileException. Compile up front.
+        TypeAdapterConfig.GlobalSettings.Compile();
     }
 }

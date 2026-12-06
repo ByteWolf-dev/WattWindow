@@ -94,27 +94,17 @@ public class ScheduledRunController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        // Before InvalidOperationException: EF wraps conflicts in one.
+        catch (Exception ex)
+            when (SerializableTransaction.IsConcurrencyConflict(ex))
+        {
+            return Conflict(
+                "A concurrent scheduling operation occurred. " +
+                "Please try again.");
+        }
         catch (InvalidOperationException ex)
         {
             return Conflict(ex.Message);
-        }
-        catch (PostgresException ex)
-            when (ex.SqlState ==
-                  PostgresErrorCodes.SerializationFailure)
-        {
-            return Conflict(
-                "A concurrent scheduling operation occurred. " +
-                "Please try again.");
-        }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException
-            {
-                SqlState: PostgresErrorCodes.SerializationFailure
-            })
-        {
-            return Conflict(
-                "A concurrent scheduling operation occurred. " +
-                "Please try again.");
         }
         catch (DbUpdateException ex)
             when (ex.InnerException is PostgresException
@@ -147,27 +137,16 @@ public class ScheduledRunController : ControllerBase
 
             return Ok(run);
         }
+        catch (Exception ex)
+            when (SerializableTransaction.IsConcurrencyConflict(ex))
+        {
+            return Conflict(
+                "The scheduled run was modified concurrently. " +
+                "Please try again.");
+        }
         catch (InvalidOperationException ex)
         {
             return Conflict(ex.Message);
-        }
-        catch (PostgresException ex)
-            when (ex.SqlState ==
-                  PostgresErrorCodes.SerializationFailure)
-        {
-            return Conflict(
-                "The scheduled run was modified concurrently. " +
-                "Please try again.");
-        }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is PostgresException
-            {
-                SqlState: PostgresErrorCodes.SerializationFailure
-            })
-        {
-            return Conflict(
-                "The scheduled run was modified concurrently. " +
-                "Please try again.");
         }
     }
 }
