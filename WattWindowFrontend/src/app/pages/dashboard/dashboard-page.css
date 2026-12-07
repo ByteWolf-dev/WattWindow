@@ -1,0 +1,105 @@
+.tiles {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  margin-bottom: 1rem;
+}
+
+.tile h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.tile .value {
+  margin: 0.25rem 0 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile .note {
+  margin: 0.15rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  margin: 0.5rem 0 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid;
+}
+
+.badge.cheap { border-color: var(--chart-cheap); }
+.badge.expensive { border-color: var(--chart-expensive); }
+
+.days {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  margin-bottom: 1rem;
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.history-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.range {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.range button {
+  padding: 0.3rem 0.75rem;
+  font-weight: 500;
+}
+
+.range button.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.summary {
+  margin: 0 0 0.75rem;
+}
+
+.state {
+  padding: 2rem 0;
+  text-align: center;
+}
+
+details {
+  margin-top: 0.75rem;
+}
+
+/* Phones: one compact column instead of a 2+2 grid that wraps the prices. */
+@media (max-width: 600px) {
+  .tiles {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .tile {
+    padding: 0.75rem 1rem;
+  }
+
+  .tile .value {
+    font-size: 1.25rem;
+  }
+}

@@ -1,0 +1,125 @@
+<app-page-header
+  heading="Electricity prices"
+  subtitle="Austrian hourly market price in cent per kWh, before grid fees and taxes."
+/>
+
+<section class="tiles" aria-label="Price overview">
+  <div class="card tile now">
+    <h2>Right now</h2>
+    @if (current.hasValue()) {
+      <p class="value">{{ cents(current.value().priceEurPerKWh) }}</p>
+      <p class="note">
+        {{ slot(current.value()) }}
+        @if (comparedToToday()) { · {{ comparedToToday() }} }
+      </p>
+      @if (isCheapNow() === 'cheap') {
+        <p class="badge cheap">One of today's cheapest hours</p>
+      } @else if (isCheapNow() === 'expensive') {
+        <p class="badge expensive">One of today's most expensive hours</p>
+      }
+    } @else if (current.isLoading()) {
+      <p class="value muted" aria-busy="true">…</p>
+    } @else {
+      <p class="value muted">–</p>
+      <p class="note">{{ noCurrentPrice() ? 'No price stored for this hour yet.' : 'Price unavailable right now.' }}</p>
+    }
+  </div>
+
+  @if (todaySummary(); as s) {
+    <div class="card tile">
+      <h2>Today's average</h2>
+      <p class="value">{{ cents(s.average) }}</p>
+      <p class="note">over {{ todaySlots().length }} hours</p>
+    </div>
+    <div class="card tile">
+      <h2>Cheapest today</h2>
+      <p class="value">{{ cents(s.min.priceEurPerKWh) }}</p>
+      <p class="note">{{ slot(s.min) }}</p>
+    </div>
+    <div class="card tile">
+      <h2>Most expensive today</h2>
+      <p class="value">{{ cents(s.max.priceEurPerKWh) }}</p>
+      <p class="note">{{ slot(s.max) }}</p>
+    </div>
+  }
+</section>
+
+<div class="days">
+  <app-price-day
+    heading="Today"
+    [slots]="todaySlots()"
+    [loading]="today.isLoading()"
+    [failed]="!!today.error()"
+    [retry]="reloadToday"
+    [nowStartUtc]="current.hasValue() ? current.value().startUtc : null"
+    emptyText="No prices stored for today yet."
+  />
+  <app-price-day
+    [heading]="'Tomorrow, ' + tomorrowDate()"
+    [slots]="tomorrowSlots()"
+    [loading]="tomorrow.isLoading()"
+    [failed]="!!tomorrow.error()"
+    [retry]="reloadTomorrow"
+    emptyText="Tomorrow's prices are published around 14:00. This page checks again every few minutes."
+  />
+</div>
+
+<section class="card history" aria-labelledby="history-heading">
+  <div class="history-head">
+    <h2 id="history-heading">Price history</h2>
+    <div class="range" role="group" aria-label="Period">
+      @for (d of [7, 30]; track d) {
+        <button
+          type="button"
+          class="secondary"
+          [class.selected]="historyDays() === d"
+          [attr.aria-pressed]="historyDays() === d"
+          (click)="historyDays.set($any(d))"
+        >{{ d }} days</button>
+      }
+    </div>
+  </div>
+
+  @if (history.isLoading() && !historySlots().length) {
+    <p class="state muted" aria-busy="true">Loading price history…</p>
+  } @else if (history.error() && !historySlots().length) {
+    <div class="state">
+      <p>The price history is unavailable right now.</p>
+      <button type="button" class="secondary" (click)="history.reload()">Try again</button>
+    </div>
+  } @else if (historySummary(); as s) {
+    <p class="muted summary">
+      Last {{ historyDays() }} days: lowest <strong>{{ cents(s.min.priceEurPerKWh) }}</strong> ({{ day(s.min.startUtc) }}, {{ slot(s.min) }}) ·
+      highest <strong>{{ cents(s.max.priceEurPerKWh) }}</strong> ({{ day(s.max.startUtc) }}, {{ slot(s.max) }}) ·
+      average {{ cents(s.average) }}
+      @if (historySlots().length < historyDays() * 24 - 2) {
+        · {{ historySlots().length }} of {{ historyDays() * 24 }} hours stored
+      }
+    </p>
+    <app-price-chart
+      [slots]="historySlots()"
+      kind="line"
+      [label]="'Hourly prices over the last ' + historyDays() + ' days, in cent per kWh.'"
+    />
+    <details>
+      <summary>Show as table (per day)</summary>
+      <table>
+        <thead>
+          <tr><th scope="col">Day</th><th scope="col">Lowest</th><th scope="col">Average</th><th scope="col">Highest</th></tr>
+        </thead>
+        <tbody>
+          @for (row of historyDaysTable(); track row.dayLabel) {
+            <tr>
+              <td>{{ row.dayLabel }}</td>
+              <td class="num">{{ cents(row.summary.min.priceEurPerKWh) }}</td>
+              <td class="num">{{ cents(row.summary.average) }}</td>
+              <td class="num">{{ cents(row.summary.max.priceEurPerKWh) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </details>
+  } @else {
+    <p class="state muted">No prices stored for the last {{ historyDays() }} days.</p>
+  }
+</section>

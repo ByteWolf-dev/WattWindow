@@ -26,6 +26,8 @@ The session is the backend's HttpOnly auth cookie; the app never sees it. On sta
 
 - `src/app/core/`: `AuthService` (signed-in user, CSRF token), route guards, the 401 interceptor and `errorMessage()` for readable API errors
 - `src/app/pages/login`, `src/app/pages/register`: sign-in and registration forms
+- `src/app/pages/dashboard/`: electricity price dashboard (current price, today, tomorrow, history)
+- `src/app/shared/price-chart/`: Chart.js wrapper; `src/app/shared/prices.ts`: ct/kWh formatting on the Vienna clock, cheapest/most expensive hours, gap-aware time axis
 - `src/app/models/api.models.ts`: TypeScript interfaces matching the backend DTOs
 - `src/app/shared/`: reusable components (`PageHeader`, `EmptyState`)
 - `src/app/pages/placeholder-page.ts`: stand-in page for every route until each feature page is built
