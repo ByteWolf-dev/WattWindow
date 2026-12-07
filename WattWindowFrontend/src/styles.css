@@ -135,3 +135,20 @@ textarea {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.auth-card {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 400px;
+  margin: 2rem auto;
+}
+
+.auth-card h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+
+.auth-card .error,
+.auth-card .muted {
+  margin: 0;
+}

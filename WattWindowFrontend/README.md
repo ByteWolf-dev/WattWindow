@@ -18,8 +18,14 @@ Open http://localhost:4200. `ng serve` forwards `/api` and `/health` to `http://
 
 `src/environments/environment.ts` is the production file; `environment.development.ts` replaces it in development builds (`angular.json` → `fileReplacements`). Both use `apiUrl: '/api'`, because in production the app is served from the same origin as the backend. Change `apiUrl` there if the API ever moves to another host (the backend would then also need CORS).
 
+## Authentication
+
+The session is the backend's HttpOnly auth cookie; the app never sees it. On startup `AuthService.init()` fetches a CSRF token (`GET /api/auth/csrf`) and asks who is signed in (`GET /api/auth/me`) before the first route guard runs. The CSRF token is tied to the user, so it is fetched again after login, logout and an expired session. Any 401 from the API outside `/api/auth` sends the user to `/login?returnUrl=...`.
+
 ## Structure
 
+- `src/app/core/`: `AuthService` (signed-in user, CSRF token), route guards, the 401 interceptor and `errorMessage()` for readable API errors
+- `src/app/pages/login`, `src/app/pages/register`: sign-in and registration forms
 - `src/app/models/api.models.ts`: TypeScript interfaces matching the backend DTOs
 - `src/app/shared/`: reusable components (`PageHeader`, `EmptyState`)
 - `src/app/pages/placeholder-page.ts`: stand-in page for every route until each feature page is built

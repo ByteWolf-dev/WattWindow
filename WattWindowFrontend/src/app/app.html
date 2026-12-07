@@ -15,13 +15,22 @@
   </button>
 
   <nav id="main-nav" aria-label="Main" [class.open]="menuOpen()">
-    @for (link of links; track link.path) {
-      <a
-        [routerLink]="link.path"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        (click)="menuOpen.set(false)"
-      >{{ link.label }}</a>
+    @if (auth.user(); as user) {
+      @for (link of links; track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="menuOpen.set(false)"
+        >{{ link.label }}</a>
+      }
+      <span class="account">
+        <span class="muted">{{ user.username }}</span>
+        <button type="button" class="secondary" (click)="logout()">Sign out</button>
+      </span>
+    } @else {
+      <a routerLink="/login" routerLinkActive="active" (click)="menuOpen.set(false)">Sign in</a>
+      <a routerLink="/register" routerLinkActive="active" (click)="menuOpen.set(false)">Create account</a>
     }
   </nav>
 </header>
