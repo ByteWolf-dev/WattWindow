@@ -18,6 +18,7 @@ public class SimulatedSmartPlugWorker : BackgroundService
 
     private readonly string _host;
     private readonly int _port;
+    private readonly string _clientId;
 
     public SimulatedSmartPlugWorker(
         IServiceScopeFactory scopeFactory,
@@ -27,8 +28,11 @@ public class SimulatedSmartPlugWorker : BackgroundService
         _scopeFactory = scopeFactory;
         _logger = logger;
 
-        _host = configuration["Mqtt:Host"] ?? "127.0.0.1";
+        _host = configuration["Mqtt:Host"]
+            ?? throw new InvalidOperationException("Mqtt:Host not configured.");
         _port = configuration.GetValue("Mqtt:Port", 1883);
+        _clientId = configuration["Mqtt:SimulatorClientId"]
+            ?? throw new InvalidOperationException("Mqtt:SimulatorClientId not configured.");
     }
 
     private sealed record IncomingCommand(
@@ -71,7 +75,7 @@ public class SimulatedSmartPlugWorker : BackgroundService
 
                 var options = new MqttClientOptionsBuilder()
                     .WithTcpServer(_host, _port)
-                    .WithClientId("wattwindow-plug-simulator")
+                    .WithClientId(_clientId)
                     .WithCleanSession()
                     .Build();
 

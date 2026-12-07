@@ -1,5 +1,4 @@
-﻿using Domain.enums;
-using Domain.model.enums;
+﻿using Domain.model.enums;
 using Web.Dtos;
 
 namespace Web.Services;

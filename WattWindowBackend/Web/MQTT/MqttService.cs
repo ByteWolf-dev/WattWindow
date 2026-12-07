@@ -13,6 +13,7 @@ public class MqttService : IDisposable
 
     private readonly string _host;
     private readonly int _port;
+    private readonly string _clientId;
     private readonly string? _username;
     private readonly string? _password;
     private readonly bool _useTls;
@@ -41,8 +42,12 @@ public class MqttService : IDisposable
         _logger = logger;
         _scopeFactory = scopeFactory;
 
-        _host = configuration["Mqtt:Host"] ?? "127.0.0.1";
+        _host = configuration["Mqtt:Host"]
+            ?? throw new InvalidOperationException("Mqtt:Host not configured.");
         _port = configuration.GetValue("Mqtt:Port", 1883);
+        // Two backends with the same client ID would keep disconnecting each other.
+        _clientId = configuration["Mqtt:ClientId"]
+            ?? throw new InvalidOperationException("Mqtt:ClientId not configured.");
 
         // Production brokers require a login (see mosquitto/production.conf); set via environment or user secrets.
         _username = configuration["Mqtt:Username"];
@@ -81,7 +86,7 @@ public class MqttService : IDisposable
 
             var builder = new MqttClientOptionsBuilder()
                 .WithTcpServer(_host, _port)
-                .WithClientId("wattwindow-backend")
+                .WithClientId(_clientId)
                 .WithCleanSession();
 
             if (!string.IsNullOrEmpty(_username))
@@ -103,7 +108,10 @@ public class MqttService : IDisposable
             }
 
             _logger.LogInformation(
-                "Connected to MQTT broker.");
+                "Connected to MQTT broker {MqttHost}:{MqttPort} as {MqttClientId}.",
+                _host,
+                _port,
+                _clientId);
         }
 
         if (_subscriptionsReady)
@@ -231,6 +239,13 @@ public class MqttService : IDisposable
         MqttApplicationMessageReceivedEventArgs args)
     {
         var topic = args.ApplicationMessage.Topic;
+
+        // Services called below log inside this scope, so their lines carry the topic too.
+        using var logScope = _logger.BeginScope(
+            new Dictionary<string, object>
+            {
+                ["MqttTopic"] = MqttCommandProtocol.ForLog(topic)
+            });
 
         if (args.ApplicationMessage.Payload.Length >
             MqttCommandProtocol.MaxPayloadBytes)

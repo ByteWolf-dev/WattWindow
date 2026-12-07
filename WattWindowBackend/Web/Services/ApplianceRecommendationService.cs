@@ -3,7 +3,6 @@ using Domain;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Web.Dtos;
-using Web.ExternalApis.Awattar.Dtos;
 
 namespace Web.Services;
 

@@ -1,5 +1,4 @@
-﻿using System.Net.Http.Json;
-using Web.ExternalApis.Awattar.Dtos;
+﻿using Web.ExternalApis.Awattar.Dtos;
 
 namespace Web.ExternalApis.Awattar;
 

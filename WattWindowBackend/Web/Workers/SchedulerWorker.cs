@@ -138,6 +138,12 @@ public class SchedulerWorker : BackgroundService
         SwitchCommandDispatch command,
         CancellationToken stoppingToken)
     {
+        using var logScope = _logger.BeginScope(
+            new Dictionary<string, object>
+            {
+                ["CommandId"] = command.CommandId,
+                ["AttemptNumber"] = command.AttemptNumber
+            });
 
         try
         {

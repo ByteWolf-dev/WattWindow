@@ -1,5 +1,4 @@
-﻿using Domain.enums;
-using Domain.model.enums;
+﻿using Domain.model.enums;
 
 namespace Domain.model;
 

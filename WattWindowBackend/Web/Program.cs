@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Polly;
 using Web.ExternalApis.Awattar;
 using Web.ExternalApis.Awattar.Dtos;
+using Web.Health;
 using Web.MQTT;
 using Web.Security;
 using Web.Services;
@@ -141,6 +142,10 @@ public class Program
             builder.Services.AddHostedService<SchedulerWorker>();
         }
 
+        builder.Services.AddHealthChecks()
+            .AddCheck<PostgresHealthCheck>("postgres")
+            .AddCheck<MqttHealthCheck>("mqtt");
+
         var app = builder.Build();
 
         app.UseWattWindowSecurityHeaders();
@@ -166,6 +171,11 @@ public class Program
         app.UseRateLimiter();
 
         app.MapControllers();
+
+        // For Docker / the reverse proxy: 200 "Healthy" or 503 "Unhealthy", no details.
+        app.MapHealthChecks("/health")
+            .AllowAnonymous()
+            .DisableRateLimiting();
 
         app.Run();
     }
