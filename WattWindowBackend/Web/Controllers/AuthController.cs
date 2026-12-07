@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Web.Security;
 using Web.Dtos;
 using Web.Services;
 
@@ -12,7 +14,6 @@ namespace Web.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-[AutoValidateAntiforgeryToken]
 public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
@@ -30,6 +31,7 @@ public class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(SecuritySetup.AuthRateLimit)]
     [HttpPost("register")]
     public async Task<ActionResult<UserDto>> Register(
         [FromBody] RegisterDto request,
@@ -46,6 +48,7 @@ public class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(SecuritySetup.AuthRateLimit)]
     [HttpPost("login")]
     public async Task<ActionResult<UserDto>> Login(
         [FromBody] LoginDto request,
@@ -66,7 +69,12 @@ public class AuthController : ControllerBase
 
             new(
                 ClaimTypes.Name,
-                user.Username)
+                user.Username),
+
+            // Caps the session length even while sliding expiration keeps renewing the cookie.
+            new(
+                SecuritySetup.AuthTimeClaim,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString())
         };
 
         var identity = new ClaimsIdentity(

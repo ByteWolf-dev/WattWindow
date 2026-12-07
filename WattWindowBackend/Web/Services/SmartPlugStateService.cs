@@ -1,5 +1,6 @@
 ﻿using Domain;
 using Microsoft.EntityFrameworkCore;
+using Web.MQTT;
 
 namespace Web.Services;
 
@@ -32,7 +33,7 @@ public class SmartPlugStateService
         {
             _logger.LogWarning(
                 "Invalid smart plug state: {Payload}",
-                payload);
+                MqttCommandProtocol.ForLog(payload));
 
             return;
         }
@@ -46,7 +47,7 @@ public class SmartPlugStateService
         {
             _logger.LogWarning(
                 "Unknown smart plug topic: {Topic}",
-                topic);
+                MqttCommandProtocol.ForLog(topic));
 
             return;
         }
@@ -59,6 +60,6 @@ public class SmartPlugStateService
         _logger.LogInformation(
             "Smart plug {Id} updated to {State}",
             plug.Id,
-            payload);
+            isOn.Value ? "ON" : "OFF");
     }
 }

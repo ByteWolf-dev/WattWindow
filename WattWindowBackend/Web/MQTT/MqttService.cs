@@ -13,6 +13,9 @@ public class MqttService : IDisposable
 
     private readonly string _host;
     private readonly int _port;
+    private readonly string? _username;
+    private readonly string? _password;
+    private readonly bool _useTls;
 
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
 
@@ -40,6 +43,11 @@ public class MqttService : IDisposable
 
         _host = configuration["Mqtt:Host"] ?? "127.0.0.1";
         _port = configuration.GetValue("Mqtt:Port", 1883);
+
+        // Production brokers require a login (see mosquitto/production.conf); set via environment or user secrets.
+        _username = configuration["Mqtt:Username"];
+        _password = configuration["Mqtt:Password"];
+        _useTls = configuration.GetValue("Mqtt:UseTls", false);
 
         var factory = new MqttClientFactory();
 
@@ -71,11 +79,18 @@ public class MqttService : IDisposable
         {
             _subscriptionsReady = false;
 
-            var options = new MqttClientOptionsBuilder()
+            var builder = new MqttClientOptionsBuilder()
                 .WithTcpServer(_host, _port)
                 .WithClientId("wattwindow-backend")
-                .WithCleanSession()
-                .Build();
+                .WithCleanSession();
+
+            if (!string.IsNullOrEmpty(_username))
+                builder.WithCredentials(_username, _password);
+
+            if (_useTls)
+                builder.WithTlsOptions(tls => tls.UseTls());
+
+            var options = builder.Build();
 
             var result = await _client.ConnectAsync(
                 options,
@@ -147,7 +162,7 @@ public class MqttService : IDisposable
                     $"Publish failed: {result.ReasonCode}");
             }
 
-            _logger.LogInformation(
+            _logger.LogDebug(
                 "Published: {Topic} - {Payload}",
                 topic,
                 payload);
@@ -217,14 +232,25 @@ public class MqttService : IDisposable
     {
         var topic = args.ApplicationMessage.Topic;
 
+        if (args.ApplicationMessage.Payload.Length >
+            MqttCommandProtocol.MaxPayloadBytes)
+        {
+            _logger.LogWarning(
+                "Dropped oversized MQTT message on {Topic} ({Bytes} bytes).",
+                MqttCommandProtocol.ForLog(topic),
+                args.ApplicationMessage.Payload.Length);
+
+            return;
+        }
+
         var payload =
             args.ApplicationMessage.ConvertPayloadToString()
             ?? string.Empty;
 
-        _logger.LogInformation(
+        _logger.LogDebug(
             "Received: {Topic} - {Payload}",
-            topic,
-            payload);
+            MqttCommandProtocol.ForLog(topic),
+            MqttCommandProtocol.ForLog(payload));
 
         if (!topic.StartsWith(
                 "wattwindow/plugs/",
@@ -285,14 +311,14 @@ public class MqttService : IDisposable
             _logger.LogWarning(
                 ex,
                 "Invalid acknowledgement JSON on {Topic}.",
-                topic);
+                MqttCommandProtocol.ForLog(topic));
         }
         catch (Exception ex)
         {
             _logger.LogError(
                 ex,
                 "Failed to process MQTT message: {Topic}",
-                topic);
+                MqttCommandProtocol.ForLog(topic));
         }
     }
 

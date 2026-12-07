@@ -1,13 +1,14 @@
 using Core;
 using Domain;
 using Domain.model;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Polly;
 using Web.ExternalApis.Awattar;
 using Web.ExternalApis.Awattar.Dtos;
 using Web.MQTT;
+using Web.Security;
 using Web.Services;
 using Web.Workers;
 
@@ -30,7 +31,10 @@ public class Program
             )
         );
 
-        builder.Services.AddControllersWithViews();
+        // CSRF check on every POST/PUT/DELETE; the SPA sends the X-XSRF-TOKEN header from /api/auth/csrf.
+        builder.Services.AddControllersWithViews(options =>
+            options.Filters.Add(
+                new AutoValidateAntiforgeryTokenAttribute()));
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
         builder.Services.AddProblemDetails();
@@ -41,61 +45,7 @@ public class Program
             IPasswordHasher<User>,
             PasswordHasher<User>>();
 
-        builder.Services
-            .AddAuthentication(
-                CookieAuthenticationDefaults.AuthenticationScheme)
-            .AddCookie(options =>
-            {
-                options.Cookie.Name = "WattWindow.Auth";
-                options.Cookie.HttpOnly = true;
-                options.Cookie.SameSite = SameSiteMode.Lax;
-
-                options.Cookie.SecurePolicy =
-                    builder.Environment.IsDevelopment()
-                        ? CookieSecurePolicy.SameAsRequest
-                        : CookieSecurePolicy.Always;
-
-                options.ExpireTimeSpan =
-                    TimeSpan.FromHours(8);
-
-                options.SlidingExpiration = true;
-
-                options.Events.OnRedirectToLogin = context =>
-                {
-                    context.Response.StatusCode =
-                        StatusCodes.Status401Unauthorized;
-
-                    return Task.CompletedTask;
-                };
-
-                options.Events.OnRedirectToAccessDenied = context =>
-                {
-                    context.Response.StatusCode =
-                        StatusCodes.Status403Forbidden;
-
-                    return Task.CompletedTask;
-                };
-            });
-
-        builder.Services.AddAuthorization();
-
-        builder.Services.AddAntiforgery(options =>
-        {
-            options.HeaderName = "X-XSRF-TOKEN";
-
-            options.Cookie.Name =
-                "WattWindow.Antiforgery";
-
-            options.Cookie.HttpOnly = true;
-
-            options.Cookie.SameSite =
-                SameSiteMode.Strict;
-
-            options.Cookie.SecurePolicy =
-                builder.Environment.IsDevelopment()
-                    ? CookieSecurePolicy.SameAsRequest
-                    : CookieSecurePolicy.Always;
-        });
+        builder.AddWattWindowSecurity();
 
         builder.Services.AddSingleton<MqttService>();
         builder.Services.AddHostedService<MqttWorker>();
@@ -193,6 +143,8 @@ public class Program
 
         var app = builder.Build();
 
+        app.UseWattWindowSecurityHeaders();
+
         app.UseExceptionHandler();
         app.UseStatusCodePages();
 
@@ -210,6 +162,8 @@ public class Program
 
         app.UseAuthentication();
         app.UseAuthorization();
+
+        app.UseRateLimiter();
 
         app.MapControllers();
 

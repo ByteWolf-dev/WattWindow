@@ -12,7 +12,6 @@ namespace Web.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-[AutoValidateAntiforgeryToken]
 public class SmartPlugController : ControllerBase
 {
     private readonly SmartPlugService _service;
@@ -99,7 +98,7 @@ public class SmartPlugController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(ex.Message);
         }
@@ -160,7 +159,7 @@ public class SmartPlugController : ControllerBase
 
             return NoContent();
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(ex.Message);
         }
@@ -254,7 +253,7 @@ public class SmartPlugController : ControllerBase
         {
             return NotFound(ex.Message);
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(ex.Message);
         }

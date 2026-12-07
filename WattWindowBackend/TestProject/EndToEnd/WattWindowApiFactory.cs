@@ -50,6 +50,10 @@ public sealed class WattWindowApiFactory
         builder.UseSetting("Achievements:Enabled", "false");
         builder.UseSetting("Scheduler:Enabled", "false");
 
+        // Every test client shares one (empty) IP; SecurityTests check the real limits.
+        builder.UseSetting("RateLimiting:PermitsPerMinute", "1000000");
+        builder.UseSetting("RateLimiting:AuthPermitsPerMinute", "1000000");
+
         builder.ConfigureTestServices(services =>
         {
             var workers = services

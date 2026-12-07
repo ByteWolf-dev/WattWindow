@@ -13,6 +13,13 @@ public class AuthService
     private readonly WattWindowDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
 
+    private static readonly User DummyUser = new();
+
+    private static readonly Lazy<string> DummyHash = new(() =>
+        new PasswordHasher<User>().HashPassword(
+            DummyUser,
+            Guid.NewGuid().ToString()));
+
     public AuthService(
         WattWindowDbContext context,
         IPasswordHasher<User> passwordHasher)
@@ -75,7 +82,15 @@ public class AuthService
                 cancellationToken);
 
         if (user == null)
+        {
+            // Same hashing work as a real check, so response time doesn't reveal which usernames exist.
+            _passwordHasher.VerifyHashedPassword(
+                DummyUser,
+                DummyHash.Value,
+                request.Password);
+
             return null;
+        }
 
         PasswordVerificationResult result;
 

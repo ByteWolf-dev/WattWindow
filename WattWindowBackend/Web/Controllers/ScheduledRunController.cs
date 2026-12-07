@@ -11,7 +11,6 @@ namespace Web.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-[AutoValidateAntiforgeryToken]
 public class ScheduledRunController : ControllerBase
 {
     private readonly ScheduledRunService _service;
@@ -102,7 +101,7 @@ public class ScheduledRunController : ControllerBase
                 "A concurrent scheduling operation occurred. " +
                 "Please try again.");
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(ex.Message);
         }
@@ -144,7 +143,7 @@ public class ScheduledRunController : ControllerBase
                 "The scheduled run was modified concurrently. " +
                 "Please try again.");
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(ex.Message);
         }

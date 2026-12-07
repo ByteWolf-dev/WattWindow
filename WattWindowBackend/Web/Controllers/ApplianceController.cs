@@ -11,7 +11,6 @@ namespace Web.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-[AutoValidateAntiforgeryToken]
 public class ApplianceController : ControllerBase
 {
     private readonly ApplianceService _service;
@@ -162,7 +161,7 @@ public class ApplianceController : ControllerBase
 
             return NoContent();
         }
-        catch (InvalidOperationException ex)
+        catch (BusinessRuleException ex)
         {
             return Conflict(ex.Message);
         }

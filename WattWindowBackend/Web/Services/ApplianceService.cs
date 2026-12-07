@@ -127,7 +127,7 @@ public class ApplianceService
                 cancellationToken);
 
         if (hasScheduledRuns)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Appliance has scheduled run history. Disable it instead.");
 
         _context.Appliances.Remove(appliance);

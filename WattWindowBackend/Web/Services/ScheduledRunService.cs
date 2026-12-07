@@ -93,23 +93,23 @@ public class ScheduledRunService
                 "Appliance not found.");
 
         if (!appliance.IsEnabled)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Appliance is disabled.");
 
         if (appliance.SmartPlug == null)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Appliance has no assigned smart plug.");
 
         if (appliance.SmartPlug.UserId != userId)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug is unavailable.");
 
         if (!appliance.SmartPlug.IsEnabled)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug is disabled.");
 
         if (!appliance.SmartPlug.IsSimulated)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Only simulated devices are supported.");
 
         var recommendation =
@@ -119,11 +119,11 @@ public class ScheduledRunService
                 cancellationToken);
 
         if (recommendation == null)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "No suitable operating window is available.");
 
         if (recommendation.StartUtc <= DateTime.UtcNow)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "The recommended start time is no longer in the future.");
 
         var hasConflict = await _context.ScheduledRuns
@@ -139,7 +139,7 @@ public class ScheduledRunService
                 cancellationToken);
 
         if (hasConflict)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "The appliance or smart plug already has " +
                 "a conflicting scheduled run.");
 
@@ -178,7 +178,7 @@ public class ScheduledRunService
             baselineEndUtc);
 
         if (baseline == null)
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Electricity prices for the baseline " +
                 "window are unavailable.");
 
@@ -262,13 +262,13 @@ public class ScheduledRunService
         if (run.Status != ScheduledRunStatus.Scheduled &&
             run.Status != ScheduledRunStatus.Pending)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Only pending or scheduled runs can be cancelled.");
         }
 
         if (run.StartUtc <= DateTime.UtcNow)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "The scheduled start time has already been reached.");
         }
 
@@ -276,7 +276,7 @@ public class ScheduledRunService
                 c.Status != SwitchCommandStatus.Pending ||
                 c.AttemptCount > 0))
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Command execution has already started.");
         }
 

@@ -288,7 +288,7 @@ public class ApplianceServiceTests : IDisposable
 
         await _context.SaveChangesAsync();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
             _service.DeleteAsync(_owner.Id, created.Id));
     }
 }

@@ -9,16 +9,23 @@ using Web.ExternalApis.Awattar.Dtos;
 namespace TestProject.EndToEnd;
 
 [Collection(ApiCollection.Name)]
-public class PriceEndpointTests
+public class PriceEndpointTests : IAsyncLifetime
 {
     private readonly WattWindowApiFactory _factory;
-    private readonly HttpClient _client;
+    private HttpClient _client = null!;
 
     public PriceEndpointTests(WattWindowApiFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
     }
+
+    // Prices and recommendations need a signed-in user.
+    public async Task InitializeAsync()
+    {
+        _client = await _factory.CreateUserClientAsync();
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private static DateTime CurrentHourUtc()
     {

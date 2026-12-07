@@ -161,6 +161,9 @@ public class AuthEndpointTests
     [InlineData("/api/achievement")]
     [InlineData("/api/savings/monthly?year=2026&month=12")]
     [InlineData("/api/statistics/monthly?year=2026&month=12")]
+    [InlineData("/api/prices/current")]
+    [InlineData("/api/prices/today")]
+    [InlineData("/api/awattar")]
     public async Task ProtectedEndpoints_WithoutLogin_ReturnUnauthorized(
         string url)
     {

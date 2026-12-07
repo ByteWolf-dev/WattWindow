@@ -76,7 +76,7 @@ public class SmartPlugService
 
         if (exists)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug device number is already registered.");
         }
 
@@ -124,7 +124,7 @@ public class SmartPlugService
 
         if (plug.IsOn != false)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug must be confirmed OFF before deletion.");
         }
 
@@ -135,7 +135,7 @@ public class SmartPlugService
 
         if (hasAppliances)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug is assigned to an appliance.");
         }
 
@@ -146,7 +146,7 @@ public class SmartPlugService
 
         if (hasScheduledRuns)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug has scheduled run history.");
         }
 
@@ -173,13 +173,13 @@ public class SmartPlugService
 
         if (!plug.IsSimulated)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Only simulated plugs can be switched.");
         }
 
         if (turnOn && !plug.IsEnabled)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Smart plug is disabled.");
         }
 
@@ -198,14 +198,14 @@ public class SmartPlugService
 
         if (hasActiveRun)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "Manual switching is unavailable while " +
                 "the plug has an active scheduled run.");
         }
 
         if (!_mqttService.IsConnected)
         {
-            throw new InvalidOperationException(
+            throw new BusinessRuleException(
                 "MQTT broker is unavailable.");
         }
 

@@ -97,7 +97,7 @@ public class SwitchCommandAcknowledgementService
         {
             _logger.LogWarning(
                 "Unexpected acknowledgement topic: {Topic}",
-                topic);
+                MqttCommandProtocol.ForLog(topic));
 
             return;
         }
