@@ -9,7 +9,8 @@ public class SchedulerWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly MqttService _mqttService;
     private readonly ILogger<SchedulerWorker> _logger;
-    private readonly long _testRunId;
+    // Test mode: only this run is processed. Null in normal operation.
+    private readonly long? _testRunId;
 
     private static readonly TimeSpan PollInterval =
         TimeSpan.FromSeconds(2);
@@ -17,32 +18,50 @@ public class SchedulerWorker : BackgroundService
     private static readonly TimeSpan PublishTimeout =
         TimeSpan.FromSeconds(10);
 
+    // Bounds one tick so a backlog cannot starve shutdown or the poll loop.
+    private const int MaxCommandsPerTick = 50;
+
     public SchedulerWorker(
         IServiceScopeFactory scopeFactory,
         MqttService mqttService,
         ILogger<SchedulerWorker> logger,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         _scopeFactory = scopeFactory;
         _mqttService = mqttService;
         _logger = logger;
 
         _testRunId = configuration
-            .GetValue<long>("Scheduler:TestRunId");
+            .GetValue<long?>("Scheduler:TestRunId");
 
-        if (_testRunId <= 0)
+        if (_testRunId is <= 0)
         {
             throw new InvalidOperationException(
-                "A valid scheduler test run ID is required.");
+                "Scheduler:TestRunId must be a positive run ID.");
+        }
+
+        if (_testRunId != null && !environment.IsDevelopment())
+        {
+            throw new InvalidOperationException(
+                "Scheduler:TestRunId is only allowed in Development.");
         }
     }
 
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        _logger.LogInformation(
-            "Scheduler worker started for run {RunId}.",
-            _testRunId);
+        if (_testRunId == null)
+        {
+            _logger.LogInformation(
+                "Scheduler worker started for all runs.");
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Scheduler worker started in test mode for run {RunId} only.",
+                _testRunId);
+        }
 
         using var timer = new PeriodicTimer(PollInterval);
 
@@ -52,7 +71,7 @@ public class SchedulerWorker : BackgroundService
             {
                 try
                 {
-                    await ProcessNextCommandAsync(stoppingToken);
+                    await ProcessDueCommandsAsync(stoppingToken);
                 }
                 catch (OperationCanceledException)
                     when (stoppingToken.IsCancellationRequested)
@@ -84,24 +103,41 @@ public class SchedulerWorker : BackgroundService
         }
     }
 
-    private async Task ProcessNextCommandAsync(
+    // Publishes every due command, not just one per tick, so runs of many
+    // users starting at the same time are switched together.
+    private async Task ProcessDueCommandsAsync(
         CancellationToken stoppingToken)
     {
-        if (!_mqttService.IsReady)
-            return;
-
         await using var scope =
             _scopeFactory.CreateAsyncScope();
 
         var commandService = scope.ServiceProvider
             .GetRequiredService<SwitchCommandService>();
 
-        var command = await commandService.ClaimNextAsync(
-            stoppingToken,
-            _testRunId);
+        for (var i = 0; i < MaxCommandsPerTick; i++)
+        {
+            if (!_mqttService.IsReady)
+                return;
 
-        if (command == null)
-            return;
+            var command = await commandService.ClaimNextAsync(
+                stoppingToken,
+                _testRunId);
+
+            if (command == null)
+                return;
+
+            await PublishAsync(
+                commandService,
+                command,
+                stoppingToken);
+        }
+    }
+
+    private async Task PublishAsync(
+        SwitchCommandService commandService,
+        SwitchCommandDispatch command,
+        CancellationToken stoppingToken)
+    {
 
         try
         {

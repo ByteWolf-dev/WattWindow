@@ -16,6 +16,11 @@ public class SwitchCommandAcknowledgementService
     private static readonly TimeSpan RetryDelay =
         TimeSpan.FromSeconds(15);
 
+    // Savings are estimated for the planned window; a run that started or
+    // stopped later than this did not run as planned and is not counted.
+    private static readonly TimeSpan ExecutionTolerance =
+        TimeSpan.FromMinutes(5);
+
     public SwitchCommandAcknowledgementService(
         WattWindowDbContext context,
         ILogger<SwitchCommandAcknowledgementService> logger)
@@ -212,8 +217,21 @@ public class SwitchCommandAcknowledgementService
                     SwitchCommandStatus.Acknowledged &&
                 run.ActualStartUtc.HasValue)
             {
-                run.Status =
-                    ScheduledRunStatus.Completed;
+                var onPlan =
+                    run.ActualStartUtc <=
+                        run.StartUtc + ExecutionTolerance &&
+                    now <= run.EndUtc + ExecutionTolerance;
+
+                run.Status = onPlan
+                    ? ScheduledRunStatus.Completed
+                    : ScheduledRunStatus.Failed;
+
+                if (!onPlan)
+                {
+                    command.LastError =
+                        "Run deviated from its planned window; " +
+                        "savings are not counted.";
+                }
             }
             else
             {

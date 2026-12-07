@@ -16,12 +16,19 @@ public class SimulatedSmartPlugWorker : BackgroundService
 
     private readonly Dictionary<long, bool> _states = new();
 
+    private readonly string _host;
+    private readonly int _port;
+
     public SimulatedSmartPlugWorker(
         IServiceScopeFactory scopeFactory,
-        ILogger<SimulatedSmartPlugWorker> logger)
+        ILogger<SimulatedSmartPlugWorker> logger,
+        IConfiguration configuration)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+
+        _host = configuration["Mqtt:Host"] ?? "127.0.0.1";
+        _port = configuration.GetValue("Mqtt:Port", 1883);
     }
 
     private sealed record IncomingCommand(
@@ -63,7 +70,7 @@ public class SimulatedSmartPlugWorker : BackgroundService
                 };
 
                 var options = new MqttClientOptionsBuilder()
-                    .WithTcpServer("127.0.0.1", 1883)
+                    .WithTcpServer(_host, _port)
                     .WithClientId("wattwindow-plug-simulator")
                     .WithCleanSession()
                     .Build();
@@ -167,15 +174,20 @@ public class SimulatedSmartPlugWorker : BackgroundService
             .Select(p => new
             {
                 p.Id,
-                p.StateTopic
+                p.StateTopic,
+                p.IsOn
             })
             .ToListAsync(cancellationToken);
 
         foreach (var plug in plugs)
         {
-            _states.TryGetValue(
-                plug.Id,
-                out var isOn);
+            // After a restart, resume the last reported state instead of
+            // claiming every plug is OFF while a run may still be active.
+            if (!_states.TryGetValue(plug.Id, out var isOn))
+            {
+                isOn = plug.IsOn ?? false;
+                _states[plug.Id] = isOn;
+            }
 
             await PublishAsync(
                 client,

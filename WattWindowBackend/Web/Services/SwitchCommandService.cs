@@ -14,24 +14,40 @@ public class SwitchCommandService
 
     private const int MaxOnAttempts = 3;
 
+    // OFF never gives up (power must go off), but backs off so a dead
+    // device is not hammered: 15s, 30s, 60s, ... capped at 5 minutes.
+    private static TimeSpan OffAckTimeout(int attempt) =>
+        TimeSpan.FromSeconds(Math.Min(15 * Math.Pow(2, attempt - 1), 300));
+
     public SwitchCommandService(
         WattWindowDbContext context)
     {
         _context = context;
     }
 
-    public Task<SwitchCommandDispatch?> ClaimNextAsync(
+    // Returns the next command to publish, or null when none is due.
+    // Commands that fail or get deferred stop being due, so the loop ends.
+    public async Task<SwitchCommandDispatch?> ClaimNextAsync(
         CancellationToken cancellationToken = default,
         long? onlyRunId = null)
     {
-        return SerializableTransaction.RunAsync(
-            _context,
-            () => ClaimNextInTransactionAsync(
-                cancellationToken, onlyRunId),
-            cancellationToken);
+        while (true)
+        {
+            // Rows tracked by an earlier iteration may be stale by now.
+            _context.ChangeTracker.Clear();
+
+            var (found, dispatch) = await SerializableTransaction.RunAsync(
+                _context,
+                () => ClaimNextInTransactionAsync(
+                    cancellationToken, onlyRunId),
+                cancellationToken);
+
+            if (!found || dispatch != null)
+                return dispatch;
+        }
     }
 
-    private async Task<SwitchCommandDispatch?> ClaimNextInTransactionAsync(
+    private async Task<(bool Found, SwitchCommandDispatch? Dispatch)> ClaimNextInTransactionAsync(
         CancellationToken cancellationToken,
         long? onlyRunId)
     {
@@ -69,7 +85,7 @@ public class SwitchCommandService
             .FirstOrDefaultAsync(cancellationToken);
 
         if (command == null)
-            return null;
+            return (false, null);
 
         var run = command.ScheduledRun;
         var plug = run.SmartPlug;
@@ -117,7 +133,7 @@ public class SwitchCommandService
                 await _context.SaveChangesAsync(
                     cancellationToken);
 
-                return null;
+                return (true, null);
             }
 
             var unresolvedPrevious =
@@ -148,7 +164,7 @@ public class SwitchCommandService
                 await _context.SaveChangesAsync(
                     cancellationToken);
 
-                return null;
+                return (true, null);
             }
         }
         else
@@ -180,7 +196,7 @@ public class SwitchCommandService
                 await _context.SaveChangesAsync(
                     cancellationToken);
 
-                return null;
+                return (true, null);
             }
 
             if (onCommand.Status !=
@@ -214,7 +230,7 @@ public class SwitchCommandService
                 await _context.SaveChangesAsync(
                     cancellationToken);
 
-                return null;
+                return (true, null);
             }
         }
 
@@ -223,18 +239,20 @@ public class SwitchCommandService
 
         command.AttemptCount++;
         command.LastAttemptAtUtc = now;
-        command.NextAttemptAtUtc = now + RetryDelay;
+        command.NextAttemptAtUtc = now + (isOn
+            ? RetryDelay
+            : OffAckTimeout(command.AttemptCount));
         command.LastError = null;
 
         await _context.SaveChangesAsync(
             cancellationToken);
 
-        return new SwitchCommandDispatch(
+        return (true, new SwitchCommandDispatch(
             command.Id,
             command.AttemptCount,
             plug!.CommandTopic,
             isOn ? "ON" : "OFF",
-            isOn ? run.EndUtc : null);
+            isOn ? run.EndUtc : null));
     }
 
     public async Task RecordPublishFailureAsync(

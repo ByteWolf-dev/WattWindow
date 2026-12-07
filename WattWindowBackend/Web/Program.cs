@@ -185,19 +185,9 @@ public class Program
         builder.Services
             .AddScoped<SwitchCommandAcknowledgementService>();
 
-        if (builder.Environment.IsDevelopment() &&
-            builder.Configuration.GetValue<bool>(
-                "Scheduler:Enabled"))
+        if (builder.Configuration.GetValue(
+                "Scheduler:Enabled", true))
         {
-            var testRunId = builder.Configuration
-                .GetValue<long>("Scheduler:TestRunId");
-
-            if (testRunId <= 0)
-            {
-                throw new InvalidOperationException(
-                    "A valid scheduler test run ID is required.");
-            }
-
             builder.Services.AddHostedService<SchedulerWorker>();
         }
 
