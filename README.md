@@ -104,6 +104,33 @@ The app refuses to start when `ConnectionStrings:DefaultConnection`, `Mqtt:Host`
 
 Logs use message templates, so values like `CommandId`, `AttemptNumber` and `MqttTopic` stay separate fields. Production writes one JSON object per line including the log scope: every line logged while a command is published carries its `CommandId`, and every line logged while an MQTT message is handled carries its `MqttTopic`.
 
+## Testing
+
+Needs the .NET 10 SDK and a running Docker. The end-to-end tests start their own PostgreSQL and Mosquitto containers (Testcontainers), so no local database or broker is needed and nothing is left behind.
+
+```
+./scripts/test-backend.ps1                        # Windows
+./scripts/test-backend.sh                         # Linux / macOS / CI
+./scripts/test-backend.ps1 -Filter RecoveryTests  # one area
+./scripts/test-backend.ps1 -Repeat 2              # twice in a row, to catch tests that depend on leftovers
+```
+
+The script builds, runs every test, writes `.trx` results to `WattWindowBackend/TestResults/` and fails if a test container is left running.
+
+| Area | Tests |
+|---|---|
+| Authentication, CSRF, rate limits, sessions | `AuthEndpointTests`, `SecurityTests`, `AuthServiceTests` |
+| Appliances and smart plugs | `ApplianceEndpointTests`, `SmartPlugEndpointTests`, `ApplianceServiceTests`, `SmartPlugStateServiceTests` |
+| Price import and recommendations | `PriceEndpointTests`, `PriceImportServiceTests`, `CheapestWindowCalculator` tests |
+| Scheduling and cancellation | `ScheduledRunFlowTests`, `ConcurrentSchedulingTests`, `SchedulerReadinessTests` |
+| MQTT execution | `MqttAcknowledgementTests`, `SimulatorCommandGuardTests` |
+| Broker outage and backend crash recovery | `RecoveryTests` (real workers; the broker is stopped mid-run, or the backend dies between claiming and publishing a command) |
+| Savings and statistics | `SavingsAndStatisticsServiceTests`, `ScheduledRunFlowTests` |
+| Achievements | `AchievementServiceTests`, `AchievementConcurrencyTests` |
+| Health check | `HealthEndpointTests` |
+
+Every end-to-end test registers its own users and plugs, and the recovery tests schedule only their own run (`Scheduler:TestRunId`), so tests don't depend on each other's data. Each test class also passes when run on its own.
+
 ## Project Status
 
 🚧 Currently under development.
