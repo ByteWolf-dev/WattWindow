@@ -553,3 +553,6 @@ FodyWeavers.xsd
 # JetBrains Rider
 
 # End of https://www.toptal.com/developers/gitignore/api/angular,aspnetcore,csharp
+
+# Docker Compose secrets (see .env.example)
+.env

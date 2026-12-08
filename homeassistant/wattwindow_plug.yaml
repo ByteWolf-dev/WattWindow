@@ -1,0 +1,75 @@
+# Home Assistant package: lets a real switch in Home Assistant act as WattWindow plug 42.
+#
+# Home Assistant then does what the simulator does on the demo: it takes the commands WattWindow
+# sends to wattwindow/plugs/42/set, switches the entity and reports the state and an acknowledgement.
+# Setup (see the README, "Home Assistant"):
+#   1. Home Assistant's MQTT integration connects to the WattWindow broker with its own account.
+#   2. Copy this file to config/packages/, replace 42 with the plug's device number in WattWindow
+#      and switch.washing_machine_plug with your switch entity. One copy per plug.
+#   3. Restart Home Assistant. WattWindow production keeps Simulator:Enabled off, so only Home Assistant answers.
+
+automation:
+  - id: wattwindow_plug_42_command
+    alias: "WattWindow plug 42: carry out commands"
+    mode: queued
+    triggers:
+      - trigger: mqtt
+        topic: wattwindow/plugs/42/set
+    variables:
+      target: switch.washing_machine_plug
+      # Scheduled runs send JSON with a command id; the plug page sends plain ON or OFF.
+      command: "{{ trigger.payload_json if trigger.payload.startswith('{') else none }}"
+      action: "{{ command.action if command else trigger.payload }}"
+      # An ON that arrives after its expiry (e.g. the broker was down) must not start the appliance late.
+      expired: >-
+        {{ command is not none and action == 'ON'
+           and (command.expiresAtUtc is none or as_datetime(command.expiresAtUtc) < utcnow()) }}
+    conditions:
+      - condition: template
+        value_template: "{{ action in ['ON', 'OFF'] }}"
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ not expired }}"
+        then:
+          - action: "switch.turn_{{ action | lower }}"
+            target:
+              entity_id: "{{ target }}"
+          - wait_template: "{{ is_state(target, action | lower) }}"
+            timeout: "00:00:10"
+      - action: mqtt.publish
+        data:
+          topic: wattwindow/plugs/42/state
+          payload: "{{ 'ON' if is_state(target, 'on') else 'OFF' }}"
+          retain: true
+      - if:
+          - condition: template
+            value_template: "{{ command is not none }}"
+        then:
+          - action: mqtt.publish
+            data:
+              topic: wattwindow/plugs/42/ack
+              payload: >-
+                {% set done = not expired and is_state(target, action | lower) %}
+                {{ {
+                  'commandId': command.commandId,
+                  'attemptNumber': command.attemptNumber,
+                  'action': action,
+                  'isOn': is_state(target, 'on'),
+                  'success': done,
+                  'error': none if done else ('Command expired.' if expired else 'The switch did not change.')
+                } | to_json }}
+
+  # Switched by hand or by another automation: WattWindow still shows the real state.
+  - id: wattwindow_plug_42_state
+    alias: "WattWindow plug 42: report state changes"
+    triggers:
+      - trigger: state
+        entity_id: switch.washing_machine_plug
+        to: ["on", "off"]
+    actions:
+      - action: mqtt.publish
+        data:
+          topic: wattwindow/plugs/42/state
+          payload: "{{ trigger.to_state.state | upper }}"
+          retain: true

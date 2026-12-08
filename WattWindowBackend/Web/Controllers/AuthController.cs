@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Web.Security;
 using Web.Dtos;
 using Web.Services;
+using Web.Workers;
 
 namespace Web.Controllers;
 
@@ -19,15 +20,40 @@ public class AuthController : ControllerBase
     private readonly AuthService _authService;
     private readonly IAntiforgery _antiforgery;
     private readonly IWebHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
     public AuthController(
         AuthService authService,
         IAntiforgery antiforgery,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        IConfiguration configuration)
     {
         _authService = authService;
         _antiforgery = antiforgery;
         _environment = environment;
+        _configuration = configuration;
+    }
+
+    private bool RegistrationOpen =>
+        _configuration.GetValue("Auth:RegistrationEnabled", true);
+
+    /// <summary>
+    /// What the sign-in pages offer: registration (off on the public demo) and the shared demo login
+    /// (only on the public demo, shown as a button).
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("options")]
+    public ActionResult<AuthOptionsDto> Options()
+    {
+        var demo = _configuration.GetValue<bool>("Demo:Enabled")
+            ? new LoginDto
+            {
+                Username = DemoAccountWorker.Username,
+                Password = _configuration["Demo:Password"] ?? string.Empty
+            }
+            : null;
+
+        return Ok(new AuthOptionsDto(RegistrationOpen, demo));
     }
 
     [AllowAnonymous]
@@ -37,6 +63,9 @@ public class AuthController : ControllerBase
         [FromBody] RegisterDto request,
         CancellationToken cancellationToken)
     {
+        if (!RegistrationOpen)
+            return StatusCode(StatusCodes.Status403Forbidden, "Registration is closed.");
+
         var user = await _authService.RegisterAsync(
             request,
             cancellationToken);

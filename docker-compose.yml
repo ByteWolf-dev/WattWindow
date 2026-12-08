@@ -1,0 +1,85 @@
+# Production stack: PostgreSQL, Mosquitto, the API and nginx with the Angular app.
+#   cp .env.example .env    # then set the passwords
+#   docker compose up -d --build
+# Only nginx is published, on 127.0.0.1; a reverse proxy in front of it ends HTTPS.
+name: wattwindow
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: WattWindow
+      POSTGRES_USER: wattwindow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "wattwindow", "-d", "WattWindow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    environment:
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:?set MQTT_BACKEND_PASSWORD in .env}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set MQTT_SIMULATOR_PASSWORD in .env}
+    # The password file is written from .env at every start, so it never sits in the repository.
+    command:
+      - sh
+      - -c
+      - >
+        mosquitto_passwd -c -b /mosquitto/passwords wattwindow-backend "$$MQTT_BACKEND_PASSWORD" &&
+        mosquitto_passwd -b /mosquitto/passwords wattwindow-simulator "$$MQTT_SIMULATOR_PASSWORD" &&
+        chown mosquitto:mosquitto /mosquitto/passwords && chmod 0700 /mosquitto/passwords &&
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+    volumes:
+      - ./mosquitto/production.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - mqtt:/mosquitto/data
+
+  api:
+    build: ./WattWindowBackend
+    image: ghcr.io/bytewolf-dev/wattwindow-api:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Host=db;Database=WattWindow;Username=wattwindow;Password=${POSTGRES_PASSWORD}
+      AllowedHosts: ${ALLOWED_HOSTS:-localhost}
+      Database__MigrateOnStartup: "true"
+      RateLimiting__AuthPermitsPerMinute: ${AUTH_PERMITS_PER_MINUTE:-10}
+      ForwardedHeaders__KnownNetworks__0: 10.250.120.0/24
+      Mqtt__Username: wattwindow-backend
+      Mqtt__Password: ${MQTT_BACKEND_PASSWORD}
+      Mqtt__SimulatorUsername: wattwindow-simulator
+      Mqtt__SimulatorPassword: ${MQTT_SIMULATOR_PASSWORD}
+      Simulator__Enabled: ${DEMO:-false}
+      Demo__Enabled: ${DEMO:-false}
+      Demo__Password: ${DEMO_PASSWORD:-}
+      Auth__RegistrationEnabled: ${REGISTRATION:-true}
+
+  web:
+    build: ./WattWindowFrontend
+    image: ghcr.io/bytewolf-dev/wattwindow-web:latest
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${PORT:-10200}:80"
+
+volumes:
+  db:
+  mqtt:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.250.120.0/24

@@ -153,7 +153,8 @@ public static class SecuritySetup
         });
 
         // Behind the reverse proxy, client IP (rate limits) and https come from X-Forwarded-*.
-        // Only loopback and the proxies listed in ForwardedHeaders:KnownProxies are trusted.
+        // Only loopback, the proxies in ForwardedHeaders:KnownProxies and the networks in
+        // ForwardedHeaders:KnownNetworks (e.g. the Docker network of the nginx container) are trusted.
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders =
@@ -165,6 +166,13 @@ public static class SecuritySetup
                          .Get<string[]>() ?? [])
             {
                 options.KnownProxies.Add(IPAddress.Parse(proxy));
+            }
+
+            foreach (var network in config
+                         .GetSection("ForwardedHeaders:KnownNetworks")
+                         .Get<string[]>() ?? [])
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
             }
         });
     }

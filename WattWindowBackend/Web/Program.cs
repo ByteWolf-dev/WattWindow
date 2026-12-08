@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Polly;
+using Serilog;
+using Serilog.Events;
 using Web.ExternalApis.Awattar;
 using Web.ExternalApis.Awattar.Dtos;
 using Web.Health;
@@ -22,6 +24,12 @@ public class Program
         MappingConfig.RegisterMappings();
 
         var builder = WebApplication.CreateBuilder(args);
+
+        // Structured logs; sinks and levels come from the "Serilog" section (JSON lines in production).
+        builder.Services.AddSerilog((services, logger) => logger
+            .ReadFrom.Configuration(builder.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext());
 
         builder.Services.AddDbContext<WattWindowDbContext>(
             options => options.UseNpgsql(
@@ -56,10 +64,16 @@ public class Program
 
         builder.Services.AddScoped<SimulatorCommandGuard>();
 
-        if (builder.Environment.IsDevelopment())
+        // Simulated plugs: always in development, in production only for the public demo.
+        if (SimulatorSettings.IsEnabled(builder.Configuration, builder.Environment))
         {
             builder.Services
                 .AddHostedService<SimulatedSmartPlugWorker>();
+        }
+
+        if (builder.Configuration.GetValue<bool>("Demo:Enabled"))
+        {
+            builder.Services.AddHostedService<DemoAccountWorker>();
         }
 
         builder.Services
@@ -148,7 +162,21 @@ public class Program
 
         var app = builder.Build();
 
+        if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+        {
+            using var scope = app.Services.CreateScope();
+            scope.ServiceProvider
+                .GetRequiredService<WattWindowDbContext>()
+                .Database.Migrate();
+        }
+
         app.UseWattWindowSecurityHeaders();
+
+        // One line per request; the Docker health probe every few seconds stays out of the log.
+        app.UseSerilogRequestLogging(options => options.GetLevel = (context, _, error) =>
+            error != null || context.Response.StatusCode >= 500 ? LogEventLevel.Error
+            : context.Request.Path.StartsWithSegments("/health") ? LogEventLevel.Verbose
+            : LogEventLevel.Information);
 
         app.UseExceptionHandler();
         app.UseStatusCodePages();

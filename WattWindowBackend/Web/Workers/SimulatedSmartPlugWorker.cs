@@ -19,6 +19,8 @@ public class SimulatedSmartPlugWorker : BackgroundService
     private readonly string _host;
     private readonly int _port;
     private readonly string _clientId;
+    private readonly string? _username;
+    private readonly string? _password;
 
     public SimulatedSmartPlugWorker(
         IServiceScopeFactory scopeFactory,
@@ -33,6 +35,10 @@ public class SimulatedSmartPlugWorker : BackgroundService
         _port = configuration.GetValue("Mqtt:Port", 1883);
         _clientId = configuration["Mqtt:SimulatorClientId"]
             ?? throw new InvalidOperationException("Mqtt:SimulatorClientId not configured.");
+
+        // The production broker needs a login; the simulator has its own account (see mosquitto/acl).
+        _username = configuration["Mqtt:SimulatorUsername"];
+        _password = configuration["Mqtt:SimulatorPassword"];
     }
 
     private sealed record IncomingCommand(
@@ -73,11 +79,15 @@ public class SimulatedSmartPlugWorker : BackgroundService
                     return Task.CompletedTask;
                 };
 
-                var options = new MqttClientOptionsBuilder()
+                var builder = new MqttClientOptionsBuilder()
                     .WithTcpServer(_host, _port)
                     .WithClientId(_clientId)
-                    .WithCleanSession()
-                    .Build();
+                    .WithCleanSession();
+
+                if (!string.IsNullOrEmpty(_username))
+                    builder.WithCredentials(_username, _password);
+
+                var options = builder.Build();
 
                 await client.ConnectAsync(
                     options,

@@ -1,5 +1,5 @@
 # Topic permissions for production.conf.
-# Accounts are created with: mosquitto_passwd /mosquitto/config/passwords <username>
+# Accounts are created with: mosquitto_passwd /mosquitto/passwords <username>
 
 # The backend sends commands and reads states and acknowledgements of all plugs.
 user wattwindow-backend
@@ -8,8 +8,20 @@ topic read wattwindow/plugs/+/state
 topic read wattwindow/plugs/+/ack
 topic readwrite wattwindow/test
 
+# The simulated plugs of the public demo (Simulator:Enabled) answer for every plug.
+user wattwindow-simulator
+topic read wattwindow/plugs/+/set
+topic write wattwindow/plugs/+/state
+topic write wattwindow/plugs/+/ack
+
 # Each plug logs in with its device number as username (plug 42 -> user "42")
 # and can only read its own commands and report its own state.
 pattern read wattwindow/plugs/%u/set
 pattern write wattwindow/plugs/%u/state
 pattern write wattwindow/plugs/%u/ack
+
+# Home Assistant as the plug for real switches (homeassistant/wattwindow_plug.yaml), one block per plug:
+# user homeassistant
+# topic read wattwindow/plugs/42/set
+# topic write wattwindow/plugs/42/state
+# topic write wattwindow/plugs/42/ack

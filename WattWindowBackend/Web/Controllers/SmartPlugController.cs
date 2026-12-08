@@ -6,6 +6,7 @@ using MQTTnet.Exceptions;
 using Npgsql;
 using Web.Dtos;
 using Web.Services;
+using Web.Workers;
 
 namespace Web.Controllers;
 
@@ -15,14 +16,15 @@ namespace Web.Controllers;
 public class SmartPlugController : ControllerBase
 {
     private readonly SmartPlugService _service;
-    private readonly IWebHostEnvironment _environment;
+    private readonly bool _simulatorEnabled;
 
     public SmartPlugController(
         SmartPlugService service,
+        IConfiguration configuration,
         IWebHostEnvironment environment)
     {
         _service = service;
-        _environment = environment;
+        _simulatorEnabled = SimulatorSettings.IsEnabled(configuration, environment);
     }
 
     private bool TryGetUserId(out long userId)
@@ -36,7 +38,7 @@ public class SmartPlugController : ControllerBase
     public async Task<ActionResult<List<SmartPlugDto>>> GetAll(
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))
@@ -54,7 +56,7 @@ public class SmartPlugController : ControllerBase
         long id,
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))
@@ -76,7 +78,7 @@ public class SmartPlugController : ControllerBase
         [FromBody] CreateSmartPlugDto request,
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))
@@ -118,7 +120,7 @@ public class SmartPlugController : ControllerBase
         [FromBody] UpdateSmartPlugDto request,
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))
@@ -141,7 +143,7 @@ public class SmartPlugController : ControllerBase
         long id,
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))
@@ -201,7 +203,7 @@ public class SmartPlugController : ControllerBase
         long id,
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))
@@ -228,7 +230,7 @@ public class SmartPlugController : ControllerBase
         bool turnOn,
         CancellationToken cancellationToken)
     {
-        if (!_environment.IsDevelopment())
+        if (!_simulatorEnabled)
             return NotFound();
 
         if (!TryGetUserId(out var userId))

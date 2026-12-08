@@ -1,0 +1,6 @@
+**/bin
+**/obj
+TestProject
+TestResults
+.idea
+*.user

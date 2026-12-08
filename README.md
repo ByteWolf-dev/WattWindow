@@ -1,139 +1,90 @@
 # WattWindow ⚡
 
-WattWindow is a smart electricity scheduling application that helps users reduce energy costs by identifying the cheapest electricity price windows and automatically scheduling appliances through MQTT and Home Assistant.
+WattWindow runs household appliances in the cheapest hours of the day. It reads the hourly Austrian electricity prices, finds the cheapest time window for each appliance and switches its smart plug on and off at the right moment over MQTT. Afterwards it shows how much that saved compared with running the appliance at its usual time.
+
+**Live demo: [watt.lykos.work](https://watt.lykos.work)**: click *Try the demo* on the sign-in page.
+The demo has one shared account with three simulated smart plugs, three appliances and three months of sample runs. The electricity prices are real; the plugs and the past runs are not. New accounts are closed there, and the demo account is reset every night, so feel free to change anything.
+
+![Savings page of the demo account](docs/screenshots/savings.png)
+
+| | |
+|---|---|
+| ![Electricity price dashboard](docs/screenshots/dashboard.png) | ![Planning the cheapest window for a run](docs/screenshots/runs.png) |
+| ![Simulated smart plugs](docs/screenshots/smart-plugs.png) | ![Achievements](docs/screenshots/achievements.png) |
 
 ## Features
 
-- Automatic electricity price fetching from the aWATTar API.
-- Electricity price dashboard for today and tomorrow.
-- Cheapest-window calculation based on appliance runtime and power consumption.
-- Automated smart plug control through MQTT.
-- Estimated electricity savings and monthly statistics.
-- Achievements and gamification.
-- Persistent background scheduling and retry mechanisms.
+**Electricity prices**
+- Hourly day-ahead prices for Austria, imported automatically from the aWATTar API (today, and tomorrow as soon as they are published).
+- Dashboard with the current price, today's average, the cheapest and most expensive hours, and bar charts for today and tomorrow.
 
-## Tech Stack
+**Appliances and smart plugs**
+- Appliances with runtime, power, an allowed time window (also past midnight, e.g. 22:00–06:00) and the time you would usually start them.
+- Smart plugs that can be switched by hand and always show their last reported state.
 
-- **Backend:** C# / .NET 10 / ASP.NET Core Web API
-- **Frontend:** Angular / TypeScript / Chart.js
+**Planning and automatic switching**
+- Finds the cheapest window for an appliance on a given day and shows the estimated cost next to the cost at the usual time.
+- Scheduled runs switch the plug on and off by themselves. Every command is acknowledged by the plug; ON is retried a few times and never sent late, OFF is retried until it gets through.
+- Runs can be cancelled, and conflicting runs are refused.
+- Runs survive restarts: commands are stored in the database, so a crash or a broker outage never loses or doubles a switch.
+
+**Savings and statistics**
+- Monthly savings compared with the usual start times, per appliance and per run, with a 12-month chart and a table view.
+- Run counts by status (completed, failed, cancelled) and estimated energy.
+
+**Achievements**
+- Seven milestones for completed runs, savings and energy, with progress bars, awarded in the background.
+
+**Usable everywhere**
+- Works on phones, in light and dark mode, and with the keyboard and screen readers (skip link, focus handling, labelled forms, charts with table alternatives).
+
+**Home Assistant**
+- `homeassistant/wattwindow_plug.yaml` lets a real switch in Home Assistant act as a WattWindow plug: it carries out WattWindow's commands, refuses expired ones and reports the real state back. The public demo only uses simulated plugs.
+
+## Tech stack
+
+- **Backend:** C# / .NET 10 / ASP.NET Core Web API, background workers
+- **Frontend:** Angular 21 (standalone components, signals) / TypeScript / Chart.js
 - **Database:** PostgreSQL / Entity Framework Core
-- **IoT:** MQTTnet / Mosquitto / Home Assistant
-- **Testing:** xUnit / Testcontainers
-- **Deployment:** Docker / GitHub Actions
+- **IoT:** MQTT (MQTTnet, Mosquitto) / Home Assistant
+- **Logging:** Serilog (structured JSON)
+- **Testing:** xUnit + Testcontainers (backend), Vitest (frontend), Playwright (end-to-end, desktop and phone)
+- **Deployment:** Docker Compose, nginx, GitHub Actions, images on GitHub Container Registry
 
-## Project Purpose
+## How it works
 
-WattWindow is the second of five portfolio projects focused on developing practical software engineering skills, with an emphasis on background services, asynchronous processing, database design, external API integration and IoT communication.
+1. A background worker imports the hourly prices from aWATTar into PostgreSQL every hour, with retries, timeouts and a circuit breaker. Pages and the scheduler only read the local copy.
+2. For a planned run, the backend tries every start time inside the appliance's window and picks the one with the lowest cost (power × runtime × hourly price).
+3. Scheduling a run stores an ON and an OFF command. The scheduler worker publishes them on time to `wattwindow/plugs/<n>/set`.
+4. The plug (simulated, or Home Assistant) switches, reports its state and acknowledges the command. A run only counts as completed when both commands were confirmed in time.
+5. Completed runs feed the savings, statistics and achievements.
 
-## Scheduler
+## Design decisions
 
-The scheduler worker runs by default (`Scheduler:Enabled`, default `true`) and every 2 seconds publishes all due switch commands of all users (up to 50 per tick).
+- **Same origin instead of CORS.** nginx serves the app and forwards `/api` to the backend, so the session cookie can be `__Host-`, `HttpOnly` and `SameSite=Lax`, and no other site can call the API from a browser.
+- **The database is the queue.** Switch commands are rows with a status, due time and attempt count, claimed with a database update. That makes them safe across crashes and restarts.
+- **Acknowledged commands.** Each command carries an ID and an attempt number, so retries are recognised and late commands are refused by the plug.
+- **Estimates, said plainly.** Plugs only report on and off, so costs and savings are estimates, and the interface labels them that way.
+- **Secure by default.** Cookie sessions with CSRF protection, rate limits on sign-in and on the whole API, request size limits, security headers and a strict Content-Security-Policy, per-user checks on every query, and an MQTT broker with an account and topic rules per device.
 
-- Overdue OFF commands are always sent before ON commands.
-- ON is sent at most 3 times (15 s acknowledgement timeout each) and never after the run window has ended.
-- OFF is never given up: it is resent with backoff (15 s, 30 s, 60 s … max 5 min) until a device confirms it.
-- A run only counts as *Completed* (and towards savings and achievements) if it was switched on and off within 5 minutes of its planned window. Runs that were interrupted, late or never confirmed are *Failed* and excluded.
-- Test mode: `Scheduler:TestRunId=<id>` restricts the worker to one run. Only allowed in Development.
-
-## Simulated devices: safety limitations
-
-WattWindow currently controls **simulated smart plugs only**; scheduling a run on a non-simulated plug is rejected. The simulator (Development only) is a stand-in for real hardware and has known limits:
-
-- Plug state lives in memory. After a restart the simulator resumes the last state the backend recorded, not what a physical device would actually be doing.
-- An acknowledgement only means the simulator accepted the command. Nothing measures real power draw, so energy and savings are estimates from the appliance's configured wattage and runtime.
-- The development Mosquitto config (`mosquitto/mosquitto.conf`) allows anonymous access without TLS. Production uses `mosquitto/production.conf` with logins and per-device topic rules (see Security).
-- If the backend, broker or simulator is down at the planned end time, the appliance stays on until OFF gets through; nothing on the device side switches it off by itself.
-- Real plugs would need their own fail-safe (a device-side auto-off timer), authenticated MQTT and state read back from the device before this is used with real appliances.
-
-## Security
-
-**Authentication and sessions**
-- Every endpoint requires a signed-in user unless it is marked `[AllowAnonymous]` (only register, login and the CSRF token).
-- Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` and named `__Host-WattWindow.Auth` outside Development. It expires after 8 h without activity (`Auth:IdleTimeoutHours`) and after 7 days at the latest, even if the user stays active (`Auth:MaxSessionHours`).
-- A login with an unknown username costs the same hashing work as one with a wrong password, so response times don't reveal which accounts exist.
-- Every query on appliances, smart plugs, runs, savings, statistics and achievements filters by the signed-in user. Another user's ID returns 404.
-
-**CSRF:** a global filter checks the antiforgery token on every POST/PUT/DELETE. The SPA reads it from `GET /api/auth/csrf` and sends it as the `X-XSRF-TOKEN` header.
-
-**Rate limiting** (fixed window per minute, `429` with `Retry-After`):
-- login and register: 10 per client IP (`RateLimiting:AuthPermitsPerMinute`)
-- everything: 120 per signed-in user, or per IP when signed out (`RateLimiting:PermitsPerMinute`)
-
-**Requests and responses**
-- Request bodies are capped at 64 KB (`Limits:MaxRequestBodyBytes`), and DTOs validate ranges and lengths.
-- Conflicts return only messages written for the user (`BusinessRuleException`). Database and library errors return a generic error, and production never sends stack traces.
-- Responses carry `X-Content-Type-Options`, `X-Frame-Options: DENY` and `Referrer-Policy`. Production also sends HSTS and a `Content-Security-Policy`.
-- MQTT payloads are logged only at Debug level, shortened, with control characters removed. Messages over 1 KB are dropped.
-- Price import (`/api/priceimport`), the raw aWATTar proxy, the MQTT test endpoints and Swagger exist only in Development.
-
-**Deployment: same origin, no CORS**
-- Serve the Angular build and the API from one origin through a reverse proxy (for example `/` → frontend, `/api` → backend). CORS is deliberately not configured, so browsers block calls from any other site.
-- The backend trusts `X-Forwarded-For`/`-Proto` only from loopback and from `ForwardedHeaders:KnownProxies`. Without this, every client would share the proxy's IP for rate limiting.
-- Set `AllowedHosts` to the public host name. Pass secrets (database password, `Mqtt:Password`) through environment variables or user secrets, never through `appsettings.json`.
-
-**MQTT broker**
-- Use `mosquitto/production.conf` + `mosquitto/acl`: no anonymous access, one account for the backend (`wattwindow-backend`), and one per plug named after its device number. A plug may only read its own `set` topic and write its own `state`/`ack` topics, so plug 42 cannot fake plug 43's state or switch it.
-- Backend settings: `Mqtt:Host`, `Mqtt:Port`, `Mqtt:ClientId`, `Mqtt:Username`, `Mqtt:Password`, `Mqtt:UseTls`.
-- Keep the broker on an internal Docker network without a published port. Plugs outside the server connect over the TLS listener (8883).
-
-## Configuration
-
-| File | Used for |
-|---|---|
-| `appsettings.json` | Shared defaults: aWATTar URL, MQTT port and client IDs, `AllowedHosts=localhost` |
-| `appsettings.Development.json` | Local PostgreSQL, local broker (`127.0.0.1`), any host |
-| `appsettings.Production.json` | Broker host `mosquitto` (Docker service name), JSON console logs with scopes |
-
-Production has no connection string in any file. Set these as environment variables:
+## Run it yourself
 
 ```
-ASPNETCORE_ENVIRONMENT=Production
-ConnectionStrings__DefaultConnection=Host=postgres;Database=WattWindow;Username=wattwindow;Password=...
-AllowedHosts=wattwindow.example.com
-Mqtt__Username=wattwindow-backend
-Mqtt__Password=...
+cp .env.example .env      # set the passwords
+docker compose up -d --build
 ```
 
-The app refuses to start when `ConnectionStrings:DefaultConnection`, `Mqtt:Host` or `Mqtt:ClientId` is missing. Every running backend needs its own `Mqtt:ClientId`: two clients with the same ID keep disconnecting each other.
+Then open http://localhost:10200. This starts PostgreSQL, Mosquitto, the API and nginx with the Angular app; the database is set up on the first start. `DEMO=true` in `.env` adds the simulated plugs and the demo account, and `REGISTRATION=false` closes sign-up.
 
-## Health check
+## Tests and CI
 
-`GET /health` (no login, no rate limit) checks PostgreSQL and the MQTT connection and returns `200 Healthy` or `503 Unhealthy` without details. Use it for the Docker `healthcheck` or the reverse proxy.
+- `./scripts/test-backend.sh` (or `.ps1`): unit tests plus end-to-end API tests against real PostgreSQL and Mosquitto containers, including broker outages and backend crashes in the middle of a run.
+- `WattWindowFrontend`: `npx ng test` for unit tests, `npm run e2e` for Playwright (details in [its README](WattWindowFrontend/README.md)).
+- GitHub Actions runs all of it on every push, then starts the whole Docker stack and runs the Playwright tests against it. On `main` it publishes the images to `ghcr.io/bytewolf-dev/wattwindow-api` and `wattwindow-web`.
 
-## Logging
+## Credits
 
-Logs use message templates, so values like `CommandId`, `AttemptNumber` and `MqttTopic` stay separate fields. Production writes one JSON object per line including the log scope: every line logged while a command is published carries its `CommandId`, and every line logged while an MQTT message is handled carries its `MqttTopic`.
-
-## Testing
-
-Needs the .NET 10 SDK and a running Docker. The end-to-end tests start their own PostgreSQL and Mosquitto containers (Testcontainers), so no local database or broker is needed and nothing is left behind.
-
-```
-./scripts/test-backend.ps1                        # Windows
-./scripts/test-backend.sh                         # Linux / macOS / CI
-./scripts/test-backend.ps1 -Filter RecoveryTests  # one area
-./scripts/test-backend.ps1 -Repeat 2              # twice in a row, to catch tests that depend on leftovers
-```
-
-The script builds, runs every test, writes `.trx` results to `WattWindowBackend/TestResults/` and fails if a test container is left running.
-
-| Area | Tests |
-|---|---|
-| Authentication, CSRF, rate limits, sessions | `AuthEndpointTests`, `SecurityTests`, `AuthServiceTests` |
-| Appliances and smart plugs | `ApplianceEndpointTests`, `SmartPlugEndpointTests`, `ApplianceServiceTests`, `SmartPlugStateServiceTests` |
-| Price import and recommendations | `PriceEndpointTests`, `PriceImportServiceTests`, `CheapestWindowCalculator` tests |
-| Scheduling and cancellation | `ScheduledRunFlowTests`, `ConcurrentSchedulingTests`, `SchedulerReadinessTests` |
-| MQTT execution | `MqttAcknowledgementTests`, `SimulatorCommandGuardTests` |
-| Broker outage and backend crash recovery | `RecoveryTests` (real workers; the broker is stopped mid-run, or the backend dies between claiming and publishing a command) |
-| Savings and statistics | `SavingsAndStatisticsServiceTests`, `ScheduledRunFlowTests` |
-| Achievements | `AchievementServiceTests`, `AchievementConcurrencyTests` |
-| Health check | `HealthEndpointTests` |
-
-Every end-to-end test registers its own users and plugs, and the recovery tests schedule only their own run (`Scheduler:TestRunId`), so tests don't depend on each other's data. Each test class also passes when run on its own.
-
-## Project Status
-
-🚧 Currently under development.
+Electricity prices: [aWATTar](https://www.awattar.at) (Austrian day-ahead market prices from EPEX Spot, via the public aWATTar API). WattWindow is not affiliated with aWATTar.
 
 ---
 
