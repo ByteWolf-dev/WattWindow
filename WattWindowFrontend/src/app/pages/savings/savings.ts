@@ -2,7 +2,7 @@ import { environment } from '../../../environments/environment';
 import { PRICE_TIME_ZONE } from '../../shared/prices';
 import { formatEur } from '../runs/runs';
 
-export const SAVINGS_URL = `${environment.apiUrl}/savings/monthly`;
+export const SAVINGS_HISTORY_URL = `${environment.apiUrl}/savings/history`;
 export const STATISTICS_URL = `${environment.apiUrl}/statistics/monthly`;
 
 export interface Month {

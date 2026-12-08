@@ -9,7 +9,7 @@ import { formatKWh } from '../appliances/appliances';
 import { formatEur } from '../runs/runs';
 import { SavingsBar, SavingsChart } from './savings-chart';
 import {
-  Month, SAVINGS_URL, STATISTICS_URL, costText, currentMonth, isAfter, monthKey, monthLabel, monthTick, monthsUpTo, parseMonth,
+  Month, SAVINGS_HISTORY_URL, STATISTICS_URL, costText, currentMonth, isAfter, monthKey, monthLabel, monthTick, monthsUpTo, parseMonth,
   savingsText, shiftMonth,
 } from './savings';
 
@@ -38,14 +38,14 @@ export class SavingsPage {
     url: STATISTICS_URL,
     params: { year: this.selected().year, month: this.selected().month },
   }));
-  // shortcut: one request per month (the API has no range endpoint); fine for 12, add one to the backend for longer histories.
+  // One request for the whole chart: 12 parallel ones tripped the WAF's per-visitor rate limit.
   protected readonly history = resource({
     params: () => this.selected(),
     loader: ({ params }) =>
-      Promise.all(
-        monthsUpTo(params, HISTORY_MONTHS).map((m) =>
-          firstValueFrom(this.http.get<SavingsDto>(SAVINGS_URL, { params: { year: m.year, month: m.month } })),
-        ),
+      firstValueFrom(
+        this.http.get<SavingsDto[]>(SAVINGS_HISTORY_URL, {
+          params: { year: params.year, month: params.month, months: HISTORY_MONTHS },
+        }),
       ),
   });
 

@@ -55,6 +55,7 @@ services:
       AllowedHosts: ${ALLOWED_HOSTS:-localhost}
       Database__MigrateOnStartup: "true"
       RateLimiting__AuthPermitsPerMinute: ${AUTH_PERMITS_PER_MINUTE:-10}
+      RateLimiting__PermitsPerMinute: ${PERMITS_PER_MINUTE:-120}
       ForwardedHeaders__KnownNetworks__0: 10.250.120.0/24
       Mqtt__Username: wattwindow-backend
       Mqtt__Password: ${MQTT_BACKEND_PASSWORD}

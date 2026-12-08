@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { SavingsDto, StatisticsDto } from '../../models/api.models';
 import { SavingsPage } from './savings-page';
 import {
-  SAVINGS_URL, STATISTICS_URL, costText, currentMonth, isAfter, monthKey, monthTick, monthsUpTo, parseMonth, savingsText, shiftMonth,
+  SAVINGS_HISTORY_URL, STATISTICS_URL, costText, currentMonth, isAfter, monthKey, monthTick, monthsUpTo, parseMonth, savingsText, shiftMonth,
 } from './savings';
 
 describe('savings helpers', () => {
@@ -76,13 +76,10 @@ describe('savings page', () => {
     return fixture;
   }
   function answerHistory(last: { year: number; month: number }) {
-    const reqs = http.match((r) => r.url === SAVINGS_URL);
-    expect(reqs).toHaveLength(12);
+    const req = http.expectOne((r) => r.url === SAVINGS_HISTORY_URL);
+    expect(['year', 'month', 'months'].map((k) => Number(req.request.params.get(k)))).toEqual([last.year, last.month, 12]);
     const expected = monthsUpTo(last, 12);
-    reqs.forEach((r, i) => {
-      expect([Number(r.request.params.get('year')), Number(r.request.params.get('month'))]).toEqual([expected[i].year, expected[i].month]);
-      r.flush(month(expected[i].year, expected[i].month, i === 11 ? 1.3 : i === 10 ? -0.25 : 0, i >= 10 ? 1 : 0));
-    });
+    req.flush(expected.map((m, i) => month(m.year, m.month, i === 11 ? 1.3 : i === 10 ? -0.25 : 0, i >= 10 ? 1 : 0)));
   }
 
   it('shows the month: estimates, baseline vs WattWindow, appliances, statuses and history', async () => {
@@ -141,7 +138,7 @@ describe('savings page', () => {
   it('offers a retry when loading fails', async () => {
     const fixture = await open('2026-11');
     http.expectOne((r) => r.url === STATISTICS_URL).flush('boom', { status: 500, statusText: 'Server Error' });
-    http.match((r) => r.url === SAVINGS_URL).forEach((r) => r.flush(month(2026, 1, 0, 0)));
+    http.expectOne((r) => r.url === SAVINGS_HISTORY_URL).flush([month(2026, 1, 0, 0)]);
     const el = await settle(fixture);
     expect(text(el.querySelector('[role=alert] p'))).toBe('The statistics for November 2026 could not be loaded.');
   });

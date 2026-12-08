@@ -374,6 +374,18 @@ public class ScheduledRunFlowTests
         Assert.Equal(4m, savings.TotalEstimatedEnergyKwh);
         Assert.Equal(run.Id, savings.Runs.Single().RunId);
 
+        // The chart's history: oldest month first, the requested month last with the same figures.
+        var history = await setup.Client.GetFromJsonAsync<List<SavingsDto>>(
+            $"/api/savings/history?year={local.Year}&month={local.Month}&months=3");
+        var previous = new DateOnly(local.Year, local.Month, 1).AddMonths(-1);
+        Assert.Equal(3, history!.Count);
+        Assert.Equal((previous.Year, previous.Month), (history[1].Year, history[1].Month));
+        Assert.Equal(0.72m, history[2].TotalEstimatedSavingsEur);
+        Assert.Equal(0m, history[0].TotalEstimatedSavingsEur);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await setup.Client.GetAsync($"/api/savings/history?year={local.Year}&month={local.Month}&months=25")).StatusCode);
+
         var statistics = await setup.Client.GetFromJsonAsync<StatisticsDto>(
             $"/api/statistics/monthly?year={local.Year}&month={local.Month}");
 
