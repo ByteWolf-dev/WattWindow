@@ -1,0 +1,127 @@
+<p class="back"><a [routerLink]="id() ? ['/appliances', id()] : '/appliances'">← {{ id() ? 'Back to appliance' : 'All appliances' }}</a></p>
+
+<app-page-header
+  [heading]="id() ? 'Edit appliance' : 'New appliance'"
+  subtitle="WattWindow picks the cheapest start inside the window you allow."
+/>
+
+@if (id() && !loaded() && appliance.error(); as err) {
+  <div class="card" role="alert">
+    @if (notFound(err)) {
+      <p>This appliance does not exist (anymore).</p>
+    } @else {
+      <p class="error">The appliance could not be loaded.</p>
+      <button type="button" class="secondary" (click)="appliance.reload()">Try again</button>
+    }
+  </div>
+} @else if (id() && !loaded()) {
+  <p class="card muted" aria-busy="true">Loading appliance…</p>
+} @else {
+  <form class="card form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      Name
+      <input formControlName="name" maxlength="100" placeholder="Dishwasher" autocomplete="off" [attr.aria-invalid]="invalid('name')" aria-describedby="name-err" />
+    </label>
+    @if (invalid('name')) {
+      <p class="error" id="name-err">Give it a name (at most 100 characters).</p>
+    }
+
+    <fieldset>
+      <legend>Runtime and power</legend>
+      <div class="pair">
+        <label>
+          Runtime (minutes)
+          <input formControlName="runtimeMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" [attr.aria-invalid]="invalid('runtimeMinutes')" aria-describedby="runtime-err usage" />
+        </label>
+        <label>
+          Power (watts)
+          <input formControlName="powerWatts" type="number" inputmode="numeric" min="1" max="100000" step="1" [attr.aria-invalid]="invalid('powerWatts')" aria-describedby="power-err usage" />
+        </label>
+      </div>
+      @if (invalid('runtimeMinutes')) {
+        <p class="error" id="runtime-err">Runtime: a whole number of minutes from 1 to 1440 (24 h).</p>
+      }
+      @if (invalid('powerWatts')) {
+        <p class="error" id="power-err">Power: a whole number of watts from 1 to 100,000.</p>
+      }
+      <p class="hint" id="usage">{{ usage() || 'The label on the appliance or its manual lists its power in watts.' }}</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>When it may run</legend>
+      <div class="pair">
+        <label>
+          Earliest start
+          <input formControlName="earliestStartLocal" type="time" [attr.aria-invalid]="invalid('earliestStartLocal')" aria-describedby="window" />
+        </label>
+        <label>
+          Latest end
+          <input formControlName="latestEndLocal" type="time" [attr.aria-invalid]="invalid('latestEndLocal')" aria-describedby="window" />
+        </label>
+      </div>
+      @if (invalid('earliestStartLocal') || invalid('latestEndLocal')) {
+        <p class="error">Enter both times.</p>
+      }
+      @if (form.hasError('runtimeTooLong')) {
+        <p class="error" role="alert">{{ tooLongText() }} Widen the window or shorten the runtime.</p>
+      }
+      <p class="hint" id="window">{{ windowText() }} An end before the start means the window runs past midnight.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Baseline</legend>
+      <label>
+        Usual start time
+        <input formControlName="baselineStartLocal" type="time" [attr.aria-invalid]="invalid('baselineStartLocal')" aria-describedby="baseline" />
+      </label>
+      @if (invalid('baselineStartLocal')) {
+        <p class="error">Enter the time you would normally start it.</p>
+      }
+      <p class="hint" id="baseline">When you would start it without WattWindow. Savings are measured against the price at this time.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Smart plug</legend>
+      <label>
+        Plug that switches it
+        <select formControlName="smartPlugId" aria-describedby="plug">
+          <option [ngValue]="null">No smart plug</option>
+          @for (p of plugList(); track p.id) {
+            <option [ngValue]="p.id">{{ plugName(p.id) }}</option>
+          }
+          @if (unknownPlugId(); as plugId) {
+            <option [ngValue]="plugId">{{ plugName(plugId) }}</option>
+          }
+        </select>
+      </label>
+      <p class="hint" id="plug">
+        @if (plugs.isLoading()) {
+          Loading your smart plugs…
+        } @else if (plugs.error()) {
+          Your smart plugs could not be loaded, so only the current choice is offered.
+        } @else if (!plugList().length) {
+          You have no smart plugs yet. You can add one later; runs can only be scheduled once a plug is assigned.
+        } @else {
+          Runs can only be scheduled for appliances with an enabled plug.
+        }
+      </p>
+    </fieldset>
+
+    <label class="check">
+      <input type="checkbox" formControlName="isEnabled" />
+      Enabled for scheduling
+    </label>
+
+    @if (fixFields()) {
+      <p class="error" role="alert">Please fix the marked fields.</p>
+    }
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : id() ? 'Save changes' : 'Add appliance' }}</button>
+      <a class="button secondary" [routerLink]="id() ? ['/appliances', id()] : '/appliances'">Cancel</a>
+    </div>
+  </form>
+}

@@ -12,7 +12,10 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', title: 'Prices · WattWindow', loadComponent: () => import('./pages/dashboard/dashboard-page').then((m) => m.DashboardPage) },
-      { path: 'appliances', title: 'Appliances · WattWindow', loadComponent: page, data: { heading: 'Appliances', subtitle: 'What you want to run in the cheapest window' } },
+      { path: 'appliances', title: 'Appliances · WattWindow', loadComponent: () => import('./pages/appliances/appliance-list-page').then((m) => m.ApplianceListPage) },
+      { path: 'appliances/new', title: 'New appliance · WattWindow', loadComponent: () => import('./pages/appliances/appliance-form-page').then((m) => m.ApplianceFormPage) },
+      { path: 'appliances/:id', title: 'Appliance · WattWindow', loadComponent: () => import('./pages/appliances/appliance-detail-page').then((m) => m.ApplianceDetailPage) },
+      { path: 'appliances/:id/edit', title: 'Edit appliance · WattWindow', loadComponent: () => import('./pages/appliances/appliance-form-page').then((m) => m.ApplianceFormPage) },
       { path: 'smart-plugs', title: 'Smart plugs · WattWindow', loadComponent: page, data: { heading: 'Smart plugs', subtitle: 'Plugs that switch your appliances' } },
       { path: 'runs', title: 'Scheduled runs · WattWindow', loadComponent: page, data: { heading: 'Scheduled runs', subtitle: 'Planned, running and finished runs' } },
       { path: 'savings', title: 'Savings · WattWindow', loadComponent: page, data: { heading: 'Savings', subtitle: 'Monthly savings and statistics' } },
