@@ -3,7 +3,7 @@
 WattWindow runs household appliances in the cheapest hours of the day. It reads the hourly Austrian electricity prices, finds the cheapest time window for each appliance and switches its smart plug on and off at the right moment over MQTT. Afterwards it shows how much that saved compared with running the appliance at its usual time.
 
 **Live demo: [watt.lykos.work](https://watt.lykos.work)**: *Try the demo* on the sign-in page fills in the demo login.
-The demo has one shared account with three simulated smart plugs, three appliances and three months of sample runs. The electricity prices are real; the plugs and the past runs are not. New accounts are closed there, and the demo account is reset every night, so feel free to change anything.
+The demo has one shared account with five simulated smart plugs, four appliances (dishwasher, washing machine, EV charger, tumble dryer), three months of sample runs and a few planned runs that really switch the simulated plugs. The electricity prices are real; the plugs and the past runs are not. New accounts are closed there, and the demo account is reset every night, so feel free to change anything.
 
 ![Savings page of the demo account](docs/screenshots/savings.png)
 

@@ -72,7 +72,16 @@ nav a.active {
   z-index: 20;
 }
 
-@media (max-width: 760px) {
+/* Long usernames are shortened; the full name is in the title. */
+.account .muted {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Six links plus the account only fit side by side from about 900px. */
+@media (max-width: 960px) {
   .menu-toggle {
     display: block;
   }
@@ -91,6 +100,11 @@ nav a.active {
   .account {
     margin: 0.5rem 0 0;
     justify-content: space-between;
+  }
+
+  .account .muted {
+    max-width: none;
+    white-space: normal;
   }
 }
 

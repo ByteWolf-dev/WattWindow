@@ -4,12 +4,13 @@ using Domain.model;
 using Domain.model.enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Web.Services;
 
 namespace Web.Workers;
 
 /// <summary>
-/// Public demo (<c>Demo:Enabled</c>): keeps a shared "demo" account with three simulated plugs,
-/// three appliances and about three months of past runs, and puts it back to that state every
+/// Public demo (<c>Demo:Enabled</c>): keeps a shared "demo" account with five simulated plugs,
+/// four appliances, about three months of past runs and a few planned runs, and puts it back to that state every
 /// <c>Demo:ResetHours</c> (default 24), so visitors can change anything without breaking it for the next one.
 /// The past runs are invented sample data with winter-like Austrian spot prices, not real aWATTar prices.
 /// </summary>
@@ -23,8 +24,13 @@ public class DemoAccountWorker : BackgroundService
     [
         ("Kitchen plug", 900_001),
         ("Bathroom plug", 900_002),
-        ("Garage plug", 900_003)
+        ("Garage plug", 900_003),
+        ("Utility room plug", 900_004),
+        ("Hallway plug", 900_005)
     ];
+
+    /// <summary>Appliances that get an upcoming run after each reset, in this order.</summary>
+    private static readonly string[] PlannedAppliances = ["Dishwasher", "EV charger", "Washing machine"];
 
     private static readonly TimeZoneInfo Vienna =
         TimeZoneInfo.FindSystemTimeZoneById("Europe/Vienna");
@@ -64,6 +70,22 @@ public class DemoAccountWorker : BackgroundService
                     stoppingToken);
 
                 _logger.LogInformation("Demo account reset.");
+
+                // Tomorrow's prices appear in the afternoon: keep trying for two hours.
+                for (var attempt = 0; attempt < 12; attempt++)
+                {
+                    await using var planScope = _scopeFactory.CreateAsyncScope();
+
+                    var planned = await PlanUpcomingRunsAsync(
+                        planScope.ServiceProvider.GetRequiredService<WattWindowDbContext>(),
+                        planScope.ServiceProvider.GetRequiredService<ScheduledRunService>(),
+                        stoppingToken);
+
+                    if (planned == PlannedAppliances.Length)
+                        break;
+
+                    await Task.Delay(TimeSpan.FromMinutes(10), stoppingToken);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -131,9 +153,10 @@ public class DemoAccountWorker : BackgroundService
         var dishwasher = Appliance(user, plugs[0], "Dishwasher", 150, 1800, "20:00", "07:00", "19:00");
         var washer = Appliance(user, plugs[1], "Washing machine", 120, 2000, "00:00", "00:00", "18:00");
         var charger = Appliance(user, plugs[2], "EV charger", 180, 7400, "22:00", "07:00", "18:00");
+        var dryer = Appliance(user, plugs[3], "Tumble dryer", 90, 2500, "09:00", "21:00", "19:00");
 
         context.SmartPlugs.AddRange(plugs);
-        context.Appliances.AddRange(dishwasher, washer, charger);
+        context.Appliances.AddRange(dishwasher, washer, charger, dryer);
 
         // Same history after every reset, shifted to the current date.
         var random = new Random(2026);
@@ -154,10 +177,60 @@ public class DemoAccountWorker : BackgroundService
             if (random.NextDouble() < 0.25)
                 context.ScheduledRuns.Add(PastRun(charger, day, 1 + random.Next(2), random,
                     ScheduledRunStatus.Completed));
+
+            if (random.NextDouble() < 0.2)
+                context.ScheduledRuns.Add(PastRun(dryer, day, 13 + random.Next(2), random,
+                    ScheduledRunStatus.Completed));
         }
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Plans the cheapest run today or tomorrow for each appliance in <see cref="PlannedAppliances"/>
+    /// that has none yet; the scheduler then really switches the simulated plugs.
+    /// Returns how many of them have an upcoming run.
+    /// </summary>
+    public static async Task<int> PlanUpcomingRunsAsync(
+        WattWindowDbContext context,
+        ScheduledRunService runs,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await context.Users.AsNoTracking()
+            .SingleAsync(u => u.Username == Username, cancellationToken);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Vienna));
+        var planned = 0;
+
+        foreach (var name in PlannedAppliances)
+        {
+            var appliance = await context.Appliances.AsNoTracking()
+                .SingleAsync(a => a.UserId == user.Id && a.Name == name, cancellationToken);
+
+            if (await context.ScheduledRuns.AnyAsync(
+                    r => r.ApplianceId == appliance.Id && r.StartUtc > DateTime.UtcNow &&
+                         r.Status == ScheduledRunStatus.Scheduled, cancellationToken))
+            {
+                planned++;
+                continue;
+            }
+
+            foreach (var day in new[] { today.AddDays(1), today })
+            {
+                try
+                {
+                    await runs.CreateAsync(user.Id, appliance.Id, day, cancellationToken);
+                    planned++;
+                    break;
+                }
+                catch (Exception ex) when (ex is BusinessRuleException or ArgumentException)
+                {
+                    // No prices for that day yet, or its window is already over.
+                }
+            }
+        }
+
+        return planned;
     }
 
     private static Appliance Appliance(

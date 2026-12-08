@@ -51,6 +51,13 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
+  /* Long names without spaces (German compounds, device names) wrap instead of pushing cards off screen. */
+  overflow-wrap: anywhere;
+}
+
+/* "Show as table" sections scroll sideways on their own when a table is wider than a small phone. */
+details {
+  overflow-x: auto;
 }
 
 a {
@@ -119,6 +126,9 @@ label {
 input,
 select,
 textarea {
+  /* Form fields have a built-in minimum width (number and date fields especially); let them fit their column. */
+  min-width: 0;
+  max-width: 100%;
   font: inherit;
   padding: 0.5rem 0.65rem;
   border-radius: var(--radius);

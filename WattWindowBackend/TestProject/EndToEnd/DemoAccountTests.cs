@@ -5,7 +5,9 @@ using Domain.model.enums;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Web.Dtos;
+using Web.Services;
 using Web.Workers;
 
 namespace TestProject.EndToEnd;
@@ -46,8 +48,8 @@ public class DemoAccountTests
                     .ToListAsync());
         });
 
-        Assert.Equal(3, plugs);
-        Assert.Equal(3, appliances);
+        Assert.Equal(5, plugs);
+        Assert.Equal(4, appliances);
         Assert.InRange(runs.Count, 50, 150);
         Assert.Single(runs, r => r.Status == ScheduledRunStatus.Failed);
         Assert.Single(runs, r => r.Status == ScheduledRunStatus.Cancelled);
@@ -58,6 +60,39 @@ public class DemoAccountTests
         var login = await client.PostAsJsonAsync("/api/auth/login",
             new LoginDto { Username = DemoAccountWorker.Username, Password = DemoPassword });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task PlanUpcomingRuns_SchedulesTheCheapestRunsOnceWhenPricesExist()
+    {
+        await _factory.UseDbAsync(context => DemoAccountWorker.ResetAsync(
+            context, new PasswordHasher<User>(), DemoPassword, DateTime.UtcNow));
+
+        var tomorrow = ApiTestHelpers.TomorrowInVienna();
+        await _factory.ReplacePricesAsync([
+            .. ApiTestHelpers.HourlyPrices(tomorrow, 200m, (3, 20m), (4, 20m), (5, 20m), (13, 30m), (14, 30m))
+                .Where(p => p.StartUtc < ApiTestHelpers.ViennaToUtc(tomorrow.AddDays(1), TimeOnly.MinValue)),
+            .. ApiTestHelpers.HourlyPrices(tomorrow.AddDays(1), 200m)
+        ]);
+
+        // Twice: the second call finds the runs and plans nothing new.
+        for (var i = 0; i < 2; i++)
+        {
+            var planned = await _factory.UseDbAsync(async context =>
+            {
+                await using var scope = _factory.Services.CreateAsyncScope();
+                return await DemoAccountWorker.PlanUpcomingRunsAsync(
+                    context, scope.ServiceProvider.GetRequiredService<ScheduledRunService>());
+            });
+            Assert.Equal(3, planned);
+        }
+
+        var upcoming = await _factory.UseDbAsync(context => context.ScheduledRuns
+            .Where(r => r.Appliance.User.Username == DemoAccountWorker.Username &&
+                        r.Status == ScheduledRunStatus.Scheduled)
+            .Select(r => r.Appliance.Name)
+            .ToListAsync());
+        Assert.Equal(["Dishwasher", "EV charger", "Washing machine"], upcoming.Order());
     }
 
     [Fact]

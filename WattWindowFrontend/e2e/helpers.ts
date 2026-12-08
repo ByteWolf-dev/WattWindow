@@ -42,3 +42,43 @@ export async function expectNoSideScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(0);
 }
+
+/**
+ * Nothing on the page sticks out of the box it sits in: every visible element stays inside its
+ * parent (unless the parent scrolls, like a wide table), and the page itself does not scroll sideways.
+ * Returns a readable list of offenders, empty when the layout is fine.
+ */
+export async function findOverflow(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth + 1) problems.push(`page scrolls sideways (${root.scrollWidth}px > ${root.clientWidth}px)`);
+    const describe = (el: Element) => {
+      const text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      const cls = el.classList.length ? '.' + [...el.classList].join('.') : '';
+      return `<${el.tagName.toLowerCase()}${cls}>${text ? ` "${text}"` : ''}`;
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      const parent = el.parentElement;
+      if (!parent || el.closest('.visually-hidden, .skip-link, svg')) continue;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.position === 'fixed' || style.position === 'absolute') continue;
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      const parentStyle = getComputedStyle(parent);
+      if (/(auto|scroll|hidden|clip)/.test(parentStyle.overflowX)) continue;
+      const outer = parent.getBoundingClientRect();
+      const right = box.right - outer.right;
+      const left = outer.left - box.left;
+      if (right > 1 || left > 1) problems.push(`${describe(el)} sticks out of ${describe(parent)} by ${Math.round(Math.max(right, left))}px`);
+    }
+    // Text cut off inside its own box (e.g. a button label that does not fit).
+    for (const el of document.querySelectorAll('button, a, h1, h2, h3, p, td, th, label, span, .badge, strong')) {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || el.closest('.visually-hidden, .skip-link')) continue;
+      if (style.textOverflow === 'ellipsis') continue; // shortened on purpose, full text in a title
+      if (/(hidden|clip)/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1) problems.push(`${describe(el)} is cut off`);
+    }
+    return [...new Set(problems)];
+  });
+}
