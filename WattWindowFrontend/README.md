@@ -28,6 +28,7 @@ The session is the backend's HttpOnly auth cookie; the app never sees it. On sta
 - `src/app/pages/login`, `src/app/pages/register`: sign-in and registration forms
 - `src/app/pages/dashboard/`: electricity price dashboard (current price, today, tomorrow, history)
 - `src/app/pages/appliances/`: appliance list, details, create/edit form (runtime, wattage, operating window, baseline, smart plug) and delete with a "disable instead" fallback
+- `src/app/pages/smart-plugs/`: simulated smart plugs: reported ON/OFF state, manual switching, add/edit/delete and the restrictions the backend enforces (active runs, assigned appliances, run history)
 - `src/app/shared/price-chart/`: Chart.js wrapper; `src/app/shared/prices.ts`: ct/kWh formatting on the Vienna clock, cheapest/most expensive hours, gap-aware time axis
 - `src/app/models/api.models.ts`: TypeScript interfaces matching the backend DTOs
 - `src/app/shared/`: reusable components (`PageHeader`, `EmptyState`)

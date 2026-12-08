@@ -1,0 +1,67 @@
+<app-page-header heading="Smart plugs" subtitle="Simulated plugs that switch your appliances">
+  @if (!unavailable() && !adding()) {
+    <button type="button" (click)="startAdd()">Add plug</button>
+  }
+</app-page-header>
+
+@if (adding()) {
+  <form class="card add" [formGroup]="form" (ngSubmit)="create()" novalidate>
+    <h2>Add a simulated plug</h2>
+    <div class="pair">
+      <label>
+        Name
+        <input formControlName="name" maxlength="100" placeholder="Kitchen plug" autocomplete="off" />
+      </label>
+      <label>
+        Device number
+        <input formControlName="deviceNumber" type="number" inputmode="numeric" min="1" step="1" />
+      </label>
+    </div>
+    @if (form.controls.name.touched && form.controls.name.invalid) {
+      <p class="error">Give it a name (at most 100 characters).</p>
+    }
+    @if (form.controls.deviceNumber.touched && form.controls.deviceNumber.invalid) {
+      <p class="error">The device number is a whole number from 1 upwards.</p>
+    }
+    <p class="hint">The device number picks the MQTT topics, wattwindow/plugs/&lt;number&gt;/…, so each number can be used once.</p>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'Adding…' : 'Add plug' }}</button>
+      <button type="button" class="secondary" (click)="adding.set(false)" [disabled]="busy()">Cancel</button>
+    </div>
+  </form>
+}
+
+@if (added()) {
+  <p class="card note" role="status">{{ added() }}</p>
+}
+@if (detailsMissing()) {
+  <p class="card note muted">Your appliances or runs could not be loaded, so restrictions may be incomplete.</p>
+}
+
+@if (plugs.isLoading() && !list().length) {
+  <p class="card muted" aria-busy="true">Loading smart plugs…</p>
+} @else if (unavailable()) {
+  <app-empty-state message="Smart plugs are not available here.">
+    <p class="muted">The backend offers simulated plugs only while it runs in development mode.</p>
+  </app-empty-state>
+} @else if (plugs.error()) {
+  <div class="card" role="alert">
+    <p class="error">Your smart plugs could not be loaded.</p>
+    <button type="button" class="secondary" (click)="reload()">Try again</button>
+  </div>
+} @else if (!list().length) {
+  <app-empty-state message="No smart plugs yet.">
+    <p class="muted">Add a simulated plug, then assign it to an appliance so its runs can be scheduled.</p>
+  </app-empty-state>
+} @else {
+  <ul class="grid list">
+    @for (plug of list(); track plug.id) {
+      <li>
+        <app-plug-card [plug]="plug" [runs]="runList()" [appliances]="applianceList()" (changed)="reload()" />
+      </li>
+    }
+  </ul>
+}

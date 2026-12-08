@@ -1,0 +1,79 @@
+<div class="head">
+  <h2>{{ plug().name }}</h2>
+  <span class="badge" [class.ok]="plug().isEnabled">{{ plug().isEnabled ? 'Enabled' : 'Disabled' }}</span>
+  @if (plug().isSimulated) {
+    <span class="badge">Simulated</span>
+  }
+</div>
+
+<p class="state" [attr.data-state]="stateKey()" aria-live="polite">
+  <span class="dot" aria-hidden="true"></span>
+  <strong>{{ stateText() }}</strong>
+  <span class="muted">{{ reportText() }}</span>
+</p>
+
+<div class="switch" role="group" [attr.aria-label]="'Switch ' + plug().name">
+  @if (plug().isSimulated) {
+    <button type="button" (click)="switchTo(true)" [disabled]="busy() || !limits().canSwitchOn || isOn() === true">Turn on</button>
+    <button type="button" class="secondary" (click)="switchTo(false)" [disabled]="busy() || !limits().canSwitchOff || isOn() === false">Turn off</button>
+  } @else {
+    <p class="muted">This plug cannot be switched by hand.</p>
+  }
+</div>
+@if (waitingFor()) {
+  <p class="muted" role="status">Sent {{ waitingFor() }}. Waiting for the plug to report…</p>
+}
+
+@if (limits().switching.length || !plug().isEnabled || limits().deleting.length) {
+  <ul class="limits" aria-label="Restrictions">
+    @for (run of limits().switching; track run) {
+      <li><strong>Manual switching locked</strong> by an active schedule. {{ run }}</li>
+    }
+    @if (!plug().isEnabled) {
+      <li><strong>Disabled:</strong> it cannot be switched on and its appliances are not scheduled.</li>
+    }
+    @if (limits().deleting.length) {
+      <li><strong>Cannot be deleted:</strong> {{ limits().deleting.join('; ') }}.</li>
+    }
+  </ul>
+}
+
+@if (message()) {
+  <p class="muted" role="status">{{ message() }}</p>
+}
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (editing()) {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="edit">
+    <label>
+      Name
+      <input formControlName="name" maxlength="100" autocomplete="off" />
+    </label>
+    @if (form.controls.name.touched && form.controls.name.invalid) {
+      <p class="error">Give it a name (at most 100 characters).</p>
+    }
+    <label class="check">
+      <input type="checkbox" formControlName="isEnabled" />
+      Enabled
+    </label>
+    <div class="actions">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" class="secondary" (click)="editing.set(false)" [disabled]="busy()">Cancel</button>
+    </div>
+  </form>
+} @else if (confirming()) {
+  <div class="confirm" role="alertdialog" aria-label="Delete smart plug">
+    <p><strong>Delete {{ plug().name }}?</strong> This cannot be undone.</p>
+    <div class="actions">
+      <button type="button" class="danger" (click)="remove()" [disabled]="busy()">{{ busy() ? 'Deleting…' : 'Yes, delete' }}</button>
+      <button type="button" class="secondary" (click)="confirming.set(false)" [disabled]="busy()">Keep it</button>
+    </div>
+  </div>
+} @else {
+  <div class="actions">
+    <button type="button" class="secondary" (click)="startEdit()" [disabled]="busy()">Edit</button>
+    <button type="button" class="secondary" (click)="askDelete()" [disabled]="busy() || limits().deleting.length > 0">Delete</button>
+  </div>
+}
