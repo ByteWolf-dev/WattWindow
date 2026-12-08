@@ -120,15 +120,9 @@ describe('App', () => {
     expect(router.url).toBe('/dashboard');
   });
 
-  it('hides create account when registration is closed and marks the demo account', () => {
+  it('hides create account when registration is closed', () => {
     user.set(null);
     options.registrationOpen.set(false);
     expect(hrefs(render().el)).toEqual(['/login']);
-
-    options.demo.set({ username: 'demo', password: 'x' });
-    user.set({ id: 2, username: 'demo', createdAtUtc: '2026-12-07T10:00:00Z' });
-    expect(render().el.querySelector('.demo-banner')!.textContent).toContain('Demo account.');
-    user.set({ id: 1, username: 'alice', createdAtUtc: '2026-12-07T10:00:00Z' });
-    expect(render().el.querySelector('.demo-banner')).toBeNull();
   });
 });

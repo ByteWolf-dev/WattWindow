@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-test('the public demo signs in with one click and shows its sample history', async ({ page, request }) => {
+test('the demo button fills in the demo login, which shows the sample history', async ({ page, request }) => {
   const options = await (await request.get('/api/auth/options')).json();
   test.skip(!options.demo, 'This backend has no demo account (Demo:Enabled).');
 
   await page.goto('/login');
   await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(page.getByLabel('Username')).toHaveValue('demo');
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText('demo');
-  await expect(page.getByRole('note')).toContainText('Demo account.');
 
   await page.getByRole('link', { name: 'Appliances' }).click();
   await expect(page.getByRole('link', { name: 'EV charger' })).toBeVisible();

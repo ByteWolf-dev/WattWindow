@@ -101,28 +101,26 @@ describe('sign-in and register pages', () => {
     expect(el.querySelector('[role=alert]')!.textContent!.trim()).toBe('Username is already taken.');
   });
 
-  it('sign-in: explains and offers the demo account only where the backend has one', async () => {
+  it('sign-in: the demo button fills in the demo login where the backend has one', () => {
     const plain = open(LoginPage, '/savings');
-    expect(plain.el.querySelector('.intro')).toBeNull();
+    expect(plain.el.textContent).not.toContain('Try the demo');
     expect(plain.el.textContent).toContain('Create one');
 
     options.demo.set({ username: 'demo', password: 'demo-password' });
     options.registrationOpen.set(false);
     const demo = open(LoginPage, '/savings');
-    expect(demo.el.querySelector('.intro')!.textContent).toContain('The plugs are simulated');
     expect(demo.el.textContent).not.toContain('Create one');
-    const button = [...demo.el.querySelectorAll('button')].find((b) => b.textContent!.includes('Try the demo'))!;
-    button.click();
-    await demo.fixture.whenStable();
-    expect(auth.login).toHaveBeenCalledWith({ username: 'demo', password: 'demo-password' });
-    expect(navigate).toHaveBeenCalledWith('/savings');
+    [...demo.el.querySelectorAll('button')].find((b) => b.textContent!.includes('Try the demo'))!.click();
+    const value = (name: string) => demo.el.querySelector<HTMLInputElement>(`[formControlName=${name}]`)!.value;
+    expect([value('username'), value('password')]).toEqual(['demo', 'demo-password']);
+    expect(auth.login).not.toHaveBeenCalled();
   });
 
   it('register: shows no form while registration is closed', () => {
     options.registrationOpen.set(false);
     const { el } = open(RegisterPage);
     expect(el.querySelector('form')).toBeNull();
-    expect(el.textContent).toContain('New accounts are closed on this demo');
+    expect(el.textContent).toContain('Registration is currently closed.');
     expect(el.querySelector('a')!.getAttribute('href')).toBe('/login');
   });
 });

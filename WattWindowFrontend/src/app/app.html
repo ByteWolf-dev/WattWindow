@@ -39,12 +39,6 @@
 </header>
 
 <main id="main" #main class="container" tabindex="-1">
-  @if (options.demo()?.username === auth.user()?.username && auth.user()) {
-    <p class="demo-banner" role="note">
-      <strong>Demo account.</strong> The plugs are simulated and the past runs are sample data; the electricity
-      prices are real. Everything you change is reset every night.
-    </p>
-  }
   <router-outlet />
 </main>
 

@@ -65,7 +65,7 @@ npm run e2e        # end-to-end tests (Playwright), see below
 | `devices.e2e.ts` | add a smart plug, add an appliance using it, edit it, delete it (confirmation, Escape) |
 | `runs.e2e.ts` | plan the cheapest window, schedule it, conflict on a second try, cancel it; empty savings and achievements for a new account |
 | `mobile.e2e.ts` | phone viewport: every page through the menu, no sideways scrolling, Escape closes the menu |
-| `demo.e2e.ts` | *Try the demo* signs in with one click and shows the sample history (skipped where the backend has no demo) |
+| `demo.e2e.ts` | *Try the demo* fills in the demo login, which shows the sample history (skipped where the backend has no demo) |
 
 Start the `wattwindow-db` and `wattwindow-mqtt` containers, then:
 

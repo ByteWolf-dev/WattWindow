@@ -17,8 +17,8 @@ const sameAsPassword = (control: AbstractControl): ValidationErrors | null =>
     @if (!options.registrationOpen()) {
       <section class="card auth-card">
         <h1>Create account</h1>
-        <p>New accounts are closed on this demo. Use the shared demo account instead.</p>
-        <a class="button" routerLink="/login">Go to the demo</a>
+        <p>Registration is currently closed.</p>
+        <a class="button" routerLink="/login">Sign in</a>
       </section>
     } @else {
     <form class="card auth-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
