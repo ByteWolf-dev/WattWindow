@@ -18,7 +18,7 @@ export const routes: Routes = [
       { path: 'appliances/:id/edit', title: 'Edit appliance · WattWindow', loadComponent: () => import('./pages/appliances/appliance-form-page').then((m) => m.ApplianceFormPage) },
       { path: 'smart-plugs', title: 'Smart plugs · WattWindow', loadComponent: () => import('./pages/smart-plugs/smart-plugs-page').then((m) => m.SmartPlugsPage) },
       { path: 'runs', title: 'Scheduled runs · WattWindow', loadComponent: () => import('./pages/runs/runs-page').then((m) => m.RunsPage) },
-      { path: 'savings', title: 'Savings · WattWindow', loadComponent: page, data: { heading: 'Savings', subtitle: 'Monthly savings and statistics' } },
+      { path: 'savings', title: 'Savings · WattWindow', loadComponent: () => import('./pages/savings/savings-page').then((m) => m.SavingsPage) },
       { path: 'achievements', title: 'Achievements · WattWindow', loadComponent: page, data: { heading: 'Achievements' } },
     ],
   },

@@ -30,6 +30,7 @@ The session is the backend's HttpOnly auth cookie; the app never sees it. On sta
 - `src/app/pages/appliances/`: appliance list, details, create/edit form (runtime, wattage, operating window, baseline, smart plug) and delete with a "disable instead" fallback
 - `src/app/pages/smart-plugs/`: simulated smart plugs: reported ON/OFF state, manual switching, add/edit/delete and the restrictions the backend enforces (active runs, assigned appliances, run history)
 - `src/app/pages/runs/`: plan a run (cheapest window, energy, cost against the usual start time), schedule and cancel runs, and follow upcoming, running, completed, failed and cancelled runs with automatic refresh
+- `src/app/pages/savings/`: monthly savings and statistics (month picker, estimated energy, cost at the usual time vs with WattWindow, savings per appliance, run status counts, 12-month savings chart); negative savings and negative prices are shown as such, and every figure is marked as an estimate
 - `src/app/shared/price-chart/`: Chart.js wrapper; `src/app/shared/prices.ts`: ct/kWh formatting on the Vienna clock, cheapest/most expensive hours, gap-aware time axis
 - `src/app/models/api.models.ts`: TypeScript interfaces matching the backend DTOs
 - `src/app/shared/`: reusable components (`PageHeader`, `EmptyState`)

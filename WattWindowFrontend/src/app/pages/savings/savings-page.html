@@ -1,0 +1,146 @@
+<app-page-header heading="Savings" [subtitle]="title()">
+  <div class="month" role="group" aria-label="Month">
+    <button type="button" class="secondary" (click)="go(-1)" aria-label="Previous month">‹</button>
+    <input type="month" aria-label="Month and year" [value]="key()" [max]="'' + thisMonth.year + '-' + ('0' + thisMonth.month).slice(-2)"
+      (change)="pick($any($event.target).value)" />
+    <button type="button" class="secondary" (click)="go(1)" [disabled]="!canGoForward()" aria-label="Next month">›</button>
+  </div>
+</app-page-header>
+
+<p class="card estimate">
+  <span class="tag">Estimated</span>
+  All figures are estimates: the appliance's rated power × its runtime × the hourly price.
+  WattWindow does not measure consumption; the smart plugs only report on and off.
+</p>
+
+@if (stats.error() || history.error()) {
+  <div class="card" role="alert">
+    <p class="error">The statistics for {{ title() }} could not be loaded.</p>
+    <button type="button" class="secondary" (click)="reload()">Try again</button>
+  </div>
+} @else if (!stat()) {
+  <p class="card muted" aria-busy="true">Loading statistics…</p>
+} @else {
+  @let s = stat()!;
+  <section class="tiles" aria-label="Overview for {{ title() }}">
+    <div class="card tile">
+      <h2>Saved (estimated)</h2>
+      <p class="value" [class.lost]="s.estimatedSavingsEur < -0.005">{{ s.estimatedSavingsEur < -0.005 ? '−' + eur(-s.estimatedSavingsEur) : eur(s.estimatedSavingsEur) }}</p>
+      <p class="note">{{ !s.completedRuns ? 'no completed runs yet' : s.estimatedSavingsEur < -0.005 ? 'more than running at the usual times' : 'compared with the usual start times' }}</p>
+    </div>
+    <div class="card tile">
+      <h2>Cost with WattWindow vs usual time</h2>
+      <div class="compare">
+        <span>WattWindow</span><span class="bar"><i class="optimized" [style.width.%]="compare().optimized"></i></span><strong>{{ cost(s.estimatedCostEur) }}</strong>
+        <span>Usual time</span><span class="bar"><i class="baseline" [style.width.%]="compare().baseline"></i></span><strong>{{ cost(s.baselineCostEur) }}</strong>
+      </div>
+    </div>
+    <div class="card tile">
+      <h2>Energy (estimated)</h2>
+      <p class="value">{{ kwh(s.estimatedEnergyKwh) }}</p>
+      <p class="note">in {{ s.completedRuns }} completed run{{ s.completedRuns === 1 ? '' : 's' }}</p>
+    </div>
+  </section>
+  @if (negativeCosts()) {
+    <p class="card note-card">Some electricity prices were below zero: the grid paid for that power, so those costs are money earned.</p>
+  }
+
+  <section class="card" aria-labelledby="status-title">
+    <h2 id="status-title">Runs in {{ title() }}</h2>
+    @if (s.totalRuns) {
+      <ul class="statuses">
+        <li data-status="Completed"><strong>{{ s.completedRuns }}</strong> completed</li>
+        <li data-status="Running"><strong>{{ s.runningRuns }}</strong> running</li>
+        <li data-status="Scheduled"><strong>{{ upcoming() }}</strong> upcoming</li>
+        <li data-status="Failed"><strong>{{ s.failedRuns }}</strong> failed</li>
+        <li data-status="Cancelled"><strong>{{ s.cancelledRuns }}</strong> cancelled</li>
+      </ul>
+      <p class="muted small">{{ s.totalRuns }} in total. Savings count completed runs only. <a routerLink="/runs">See all runs</a></p>
+    } @else {
+      <p class="muted">No runs this month. <a routerLink="/runs">Plan a run</a> to start saving.</p>
+    }
+  </section>
+
+  @if (s.appliances.length) {
+    <section class="card" aria-labelledby="appl-title">
+      <h2 id="appl-title">Savings per appliance</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Appliance</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Energy (est.)</th>
+              <th scope="col" class="num">Usual time</th><th scope="col" class="num">WattWindow</th><th scope="col" class="num">Saved</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of s.appliances; track a.applianceId) {
+              <tr>
+                <th scope="row"><a [routerLink]="['/appliances', a.applianceId]">{{ a.applianceName }}</a></th>
+                <td class="num">{{ a.completedRuns }}</td>
+                <td class="num">{{ kwh(a.estimatedEnergyKwh) }}</td>
+                <td class="num">{{ cost(a.baselineCostEur) }}</td>
+                <td class="num">{{ cost(a.estimatedCostEur) }}</td>
+                <td class="num" [class.lost]="a.estimatedSavingsEur < -0.005">{{ eur(a.estimatedSavingsEur) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}
+
+<section class="card" aria-labelledby="hist-title">
+  <h2 id="hist-title">Savings over the last 12 months</h2>
+  @if (bars(); as b) {
+    <p class="muted small">
+      {{ saved(historyTotal()) }} in total (estimated).
+      <span class="key"><i class="saved"></i>saved</span>
+      <span class="key"><i class="lost"></i>cost more than the usual time</span>
+    </p>
+    <app-savings-chart [bars]="b" [label]="chartLabel()" />
+    <details>
+      <summary>Show as table</summary>
+      <table>
+        <thead><tr><th scope="col">Month</th><th scope="col" class="num">Runs</th><th scope="col" class="num">Saved (est.)</th></tr></thead>
+        <tbody>
+          @for (bar of b; track bar.title) {
+            <tr [class.current]="bar.selected">
+              <td>{{ bar.title }}</td><td class="num">{{ bar.runs }}</td><td class="num">{{ eur(bar.savingsEur) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </details>
+  } @else if (!history.error()) {
+    <p class="muted" aria-busy="true">Loading history…</p>
+  }
+</section>
+
+@if (runs().length) {
+  <section class="card" aria-labelledby="runs-title">
+    <h2 id="runs-title">Completed runs in {{ title() }}</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Started</th><th scope="col">Appliance</th><th scope="col" class="num">Energy (est.)</th>
+            <th scope="col" class="num">Usual time</th><th scope="col" class="num">WattWindow</th><th scope="col" class="num">Saved</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of runs(); track r.runId) {
+            <tr>
+              <td>{{ day(r.startUtc) }}, {{ time(r.startUtc) }}</td>
+              <td>{{ r.applianceName }}</td>
+              <td class="num">{{ kwh(r.estimatedEnergyKwh) }}</td>
+              <td class="num">{{ cost(r.baselineCostEur) }}</td>
+              <td class="num">{{ cost(r.estimatedCostEur) }}</td>
+              <td class="num" [class.lost]="r.estimatedSavingsEur < -0.005">{{ eur(r.estimatedSavingsEur) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
