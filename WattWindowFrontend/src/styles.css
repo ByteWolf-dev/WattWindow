@@ -185,3 +185,50 @@ summary {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* Shared pieces, so every page looks and behaves the same. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.badge {
+  font-size: 0.8rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.badge.ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Inline confirmation (ConfirmDialog directive). */
+.confirm {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.confirm p,
+.confirm h2 {
+  margin: 0;
+}
+
+.confirm h2 {
+  font-size: 1.1rem;
+}
+
+[aria-busy='true'] {
+  cursor: progress;
+}

@@ -53,12 +53,6 @@ input[aria-invalid='true'] {
   height: 1.1rem;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 @media (max-width: 480px) {
   .pair {
     grid-template-columns: 1fr;

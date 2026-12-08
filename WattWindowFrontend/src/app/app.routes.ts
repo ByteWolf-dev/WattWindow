@@ -1,8 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth.guards';
 
-const page = () => import('./pages/placeholder-page').then((m) => m.PlaceholderPage);
-
 export const routes: Routes = [
   { path: 'login', title: 'Sign in · WattWindow', canActivate: [guestGuard], loadComponent: () => import('./pages/login/login-page').then((m) => m.LoginPage) },
   { path: 'register', title: 'Create account · WattWindow', canActivate: [guestGuard], loadComponent: () => import('./pages/register/register-page').then((m) => m.RegisterPage) },
@@ -19,8 +17,8 @@ export const routes: Routes = [
       { path: 'smart-plugs', title: 'Smart plugs · WattWindow', loadComponent: () => import('./pages/smart-plugs/smart-plugs-page').then((m) => m.SmartPlugsPage) },
       { path: 'runs', title: 'Scheduled runs · WattWindow', loadComponent: () => import('./pages/runs/runs-page').then((m) => m.RunsPage) },
       { path: 'savings', title: 'Savings · WattWindow', loadComponent: () => import('./pages/savings/savings-page').then((m) => m.SavingsPage) },
-      { path: 'achievements', title: 'Achievements · WattWindow', loadComponent: page, data: { heading: 'Achievements' } },
+      { path: 'achievements', title: 'Achievements · WattWindow', loadComponent: () => import('./pages/achievements/achievements-page').then((m) => m.AchievementsPage) },
     ],
   },
-  { path: '**', title: 'Not found · WattWindow', loadComponent: page, data: { heading: 'Page not found', subtitle: 'This page does not exist.' } },
+  { path: '**', title: 'Not found · WattWindow', loadComponent: () => import('./pages/not-found-page').then((m) => m.NotFoundPage) },
 ];

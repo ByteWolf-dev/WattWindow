@@ -61,7 +61,7 @@ import {
     dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; margin: 0; font-size: 0.9rem; }
     dt { color: var(--muted); }
     dd { margin: 0; }
-    .warn { margin: 0; color: var(--warning); font-size: 0.9rem; }
+    .warn { margin: 0; font-size: 0.9rem; }
   `,
 })
 export class ApplianceListPage {

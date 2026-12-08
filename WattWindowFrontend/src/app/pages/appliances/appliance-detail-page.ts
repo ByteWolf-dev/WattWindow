@@ -1,8 +1,9 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { errorMessage } from '../../core/http-errors';
 import { ApplianceDto, SmartPlugDto } from '../../models/api.models';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { PageHeader } from '../../shared/page-header/page-header';
 import {
   APPLIANCE_URL, ApplianceApi, SMART_PLUG_URL, energyKWh, formatDuration, formatKWh, formatWatts, formatWindow, hhmm, plugLabel,
@@ -11,7 +12,7 @@ import {
 
 @Component({
   selector: 'app-appliance-detail-page',
-  imports: [PageHeader, RouterLink],
+  imports: [PageHeader, RouterLink, ConfirmDialog],
   template: `
     <p><a routerLink="/appliances">← All appliances</a></p>
 
@@ -36,7 +37,7 @@ import {
       </app-page-header>
 
       @if (confirming()) {
-        <section #confirmBox tabindex="-1" class="card confirm" role="alertdialog" aria-labelledby="del-title" aria-describedby="del-text">
+        <section appConfirmDialog (dismiss)="busy() || confirming.set(false)" aria-labelledby="del-title" aria-describedby="del-text">
           <h2 id="del-title">Delete {{ a.name }}?</h2>
           <p id="del-text">This cannot be undone.</p>
           @if (deleteError()) {
@@ -75,18 +76,14 @@ import {
     .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.5rem; margin: 0; }
     dt { color: var(--muted); }
     dd { margin: 0; }
-    .warn { color: var(--warning); margin: 0 0 1rem; }
-    .confirm { margin-bottom: 1rem; border-color: var(--danger); }
-    .confirm h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .warn { margin: 0 0 1rem; }
+    .confirm { margin-bottom: 1rem; }
     @media (max-width: 480px) { .facts { grid-template-columns: 1fr; gap: 0 1rem; } dd { margin-bottom: 0.5rem; } }
   `,
 })
 export class ApplianceDetailPage {
   private readonly api = inject(ApplianceApi);
   private readonly router = inject(Router);
-  private readonly injector = inject(Injector);
-  private readonly confirmBox = viewChild<ElementRef<HTMLElement>>('confirmBox');
 
   /** Route parameter. */
   readonly id = input.required<string>();
@@ -116,7 +113,6 @@ export class ApplianceDetailPage {
   askDelete(): void {
     this.deleteError.set('');
     this.confirming.set(true);
-    afterNextRender(() => this.confirmBox()?.nativeElement.focus(), { injector: this.injector });
   }
 
   async remove(a: ApplianceDto): Promise<void> {

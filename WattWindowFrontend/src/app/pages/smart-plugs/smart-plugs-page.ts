@@ -23,7 +23,6 @@ const REFRESH_MS = 15_000;
     .pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.75rem; }
     .add p { margin: 0; font-size: 0.9rem; }
     .hint { color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .list { list-style: none; margin: 0; padding: 0; }
     .note { margin: 0 0 1rem; }
     @media (max-width: 480px) { .pair { grid-template-columns: 1fr; } }

@@ -107,7 +107,7 @@ describe('runs page', () => {
     const { fixture, el } = await open();
     const options = [...el.querySelectorAll('select')[0].options].map((o) => `${o.textContent!.trim()}${o.disabled ? ' (x)' : ''}`);
     expect(options.slice(1)).toEqual(['Washer', 'Dryer (cannot be scheduled) (x)']);
-    expect(el.textContent).toContain('usually started at 18:00');
+    expect(el.textContent).toContain('Runs 2 h, may run 20:00–06:00 (past midnight), usually started at 18:00.');
 
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     const date = planDates()[0];

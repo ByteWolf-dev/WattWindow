@@ -93,3 +93,24 @@ nav a.active {
     justify-content: space-between;
   }
 }
+
+/* Focused after navigation for screen readers; no outline around the whole page. */
+main:focus {
+  outline: none;
+}
+
+.site-footer {
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.demo-banner {
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.9rem;
+}

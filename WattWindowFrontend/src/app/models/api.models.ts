@@ -21,6 +21,13 @@ export interface LoginDto {
   password: string;
 }
 
+export interface AuthOptionsDto {
+  /** False on the public demo: only the demo account can be used. */
+  registrationOpen: boolean;
+  /** The shared demo login, or null outside the public demo. */
+  demo: LoginDto | null;
+}
+
 export interface RegisterDto {
   username: string;
   password: string;

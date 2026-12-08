@@ -2,6 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { safeReturnUrl } from '../../core/auth.guards';
+import { AuthOptions } from '../../core/auth-options';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/http-errors';
 
@@ -13,6 +14,13 @@ const sameAsPassword = (control: AbstractControl): ValidationErrors | null =>
   selector: 'app-register-page',
   imports: [ReactiveFormsModule, RouterLink],
   template: `
+    @if (!options.registrationOpen()) {
+      <section class="card auth-card">
+        <h1>Create account</h1>
+        <p>New accounts are closed on this demo. Use the shared demo account instead.</p>
+        <a class="button" routerLink="/login">Go to the demo</a>
+      </section>
+    } @else {
     <form class="card auth-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <h1>Create account</h1>
 
@@ -47,6 +55,7 @@ const sameAsPassword = (control: AbstractControl): ValidationErrors | null =>
       <button type="submit" [disabled]="busy()">{{ busy() ? 'Creating account…' : 'Create account' }}</button>
       <p class="muted">Already registered? <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">Sign in</a></p>
     </form>
+    }
   `,
 })
 export class RegisterPage {
@@ -54,6 +63,7 @@ export class RegisterPage {
   private readonly router = inject(Router);
 
   readonly returnUrl = input<string>();
+  protected readonly options = inject(AuthOptions);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50), Validators.pattern(/^[a-zA-Z0-9_-]+$/)]],

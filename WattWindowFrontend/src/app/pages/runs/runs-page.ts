@@ -6,10 +6,11 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { errorMessage } from '../../core/http-errors';
 import { ApplianceDto, IsoDate, RecommendationResponseDto, ScheduledRunDto, SmartPlugDto } from '../../models/api.models';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state/empty-state';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { formatDay, formatTime } from '../../shared/prices';
-import { APPLIANCE_URL, SMART_PLUG_URL, formatDuration, formatKWh, hhmm, scheduleBlocker } from '../appliances/appliances';
+import { APPLIANCE_URL, SMART_PLUG_URL, formatDuration, formatKWh, formatWindow, hhmm, scheduleBlocker } from '../appliances/appliances';
 import {
   RUN_URL, RunApi, canCancel, failureReason, formatEur, formatRunWindow, groupRuns, planDates, refreshDelay, viennaToUtc, windowCost,
 } from './runs';
@@ -29,7 +30,7 @@ const NO_WINDOW_HINT =
 
 @Component({
   selector: 'app-runs-page',
-  imports: [PageHeader, EmptyState, ReactiveFormsModule, RouterLink, NgTemplateOutlet],
+  imports: [PageHeader, EmptyState, ReactiveFormsModule, RouterLink, NgTemplateOutlet, ConfirmDialog],
   templateUrl: './runs-page.html',
   styleUrl: './runs-page.css',
 })
@@ -80,6 +81,7 @@ export class RunsPage implements OnInit {
   protected readonly duration = formatDuration;
   protected readonly time = formatTime;
   protected readonly hhmm = hhmm;
+  protected readonly allowed = (a: ApplianceDto) => formatWindow(a.earliestStartLocal, a.latestEndLocal);
   protected readonly canCancel = (r: ScheduledRunDto) => canCancel(r, this.now());
   protected readonly failure = failureReason;
 

@@ -1,9 +1,10 @@
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main" (click)="skipToContent($event)">Skip to content</a>
 
 <header class="topbar">
   <a class="brand" routerLink="/dashboard" (click)="menuOpen.set(false)">⚡ WattWindow</a>
 
   <button
+    #toggle
     type="button"
     class="menu-toggle"
     aria-controls="main-nav"
@@ -30,11 +31,23 @@
       </span>
     } @else {
       <a routerLink="/login" routerLinkActive="active" (click)="menuOpen.set(false)">Sign in</a>
-      <a routerLink="/register" routerLinkActive="active" (click)="menuOpen.set(false)">Create account</a>
+      @if (options.registrationOpen()) {
+        <a routerLink="/register" routerLinkActive="active" (click)="menuOpen.set(false)">Create account</a>
+      }
     }
   </nav>
 </header>
 
-<main id="main" class="container">
+<main id="main" #main class="container" tabindex="-1">
+  @if (options.demo()?.username === auth.user()?.username && auth.user()) {
+    <p class="demo-banner" role="note">
+      <strong>Demo account.</strong> The plugs are simulated and the past runs are sample data; the electricity
+      prices are real. Everything you change is reset every night.
+    </p>
+  }
   <router-outlet />
 </main>
+
+<footer class="site-footer muted">
+  Electricity prices: <a href="https://www.awattar.at" rel="noopener">aWATTar</a> (Austrian day-ahead market, EPEX Spot).
+</footer>

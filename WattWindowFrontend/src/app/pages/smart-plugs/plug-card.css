@@ -16,19 +16,6 @@ h2 {
   font-size: 1.15rem;
 }
 
-.badge {
-  font-size: 0.8rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-}
-
-.badge.ok {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .state {
   display: flex;
   flex-wrap: wrap;
@@ -65,8 +52,7 @@ h2 {
   border-style: dashed;
 }
 
-.switch,
-.actions {
+.switch {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -99,12 +85,4 @@ p {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.confirm {
-  display: grid;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
 }

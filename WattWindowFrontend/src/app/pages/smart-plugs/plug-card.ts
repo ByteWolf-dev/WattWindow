@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { errorMessage } from '../../core/http-errors';
 import { ApplianceDto, ScheduledRunDto, SmartPlugDto } from '../../models/api.models';
 import { PlugState, SmartPlugApi, formatReport, restrictions, stateLabel } from './smart-plugs';
@@ -13,7 +14,7 @@ export const STATE_POLL = { intervalMs: 1000, tries: 10 };
 /** One smart plug: state, manual switch, edit, delete and what the backend would refuse. */
 @Component({
   selector: 'app-plug-card',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ConfirmDialog],
   templateUrl: './plug-card.html',
   styleUrl: './plug-card.css',
   host: { class: 'card' },

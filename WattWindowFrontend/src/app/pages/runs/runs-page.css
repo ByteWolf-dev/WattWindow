@@ -4,8 +4,6 @@ h2 { font-size: 1.15rem; margin: 1.5rem 0 0.75rem; }
 .plan form { display: grid; gap: 0.75rem; }
 .plan p { margin: 0; }
 .pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.75rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.warn { color: var(--warning); }
 .small { font-size: 0.85rem; }
 
 .result { display: grid; gap: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
@@ -23,11 +21,9 @@ h2 { font-size: 1.15rem; margin: 1.5rem 0 0.75rem; }
 .run { display: grid; gap: 0.35rem; align-content: start; padding: 1rem; }
 .run p { margin: 0; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.badge { font-size: 0.8rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
 [data-status='Running'] .badge, [data-status='Completed'] .badge { background: var(--accent-soft); color: var(--accent); }
 [data-status='Failed'] { border-color: var(--danger); }
 [data-status='Failed'] .badge { color: var(--danger); }
-.confirm { display: grid; gap: 0.5rem; }
 
 @media (max-width: 480px) {
   .pair, .result dl { grid-template-columns: 1fr; }

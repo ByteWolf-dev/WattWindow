@@ -64,7 +64,7 @@
     </div>
   </form>
 } @else if (confirming()) {
-  <div class="confirm" role="alertdialog" aria-label="Delete smart plug">
+  <div appConfirmDialog (dismiss)="busy() || confirming.set(false)" aria-label="Delete smart plug">
     <p><strong>Delete {{ plug().name }}?</strong> This cannot be undone.</p>
     <div class="actions">
       <button type="button" class="danger" (click)="remove()" [disabled]="busy()">{{ busy() ? 'Deleting…' : 'Yes, delete' }}</button>

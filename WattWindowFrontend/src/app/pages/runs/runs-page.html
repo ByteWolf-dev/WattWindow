@@ -34,7 +34,7 @@
         @if (selectedBlocker()) {
           <p class="warn">{{ selectedBlocker() }} <a [routerLink]="['/appliances', a.id]">Open {{ a.name }}</a></p>
         } @else {
-          <p class="muted">Runs {{ duration(a.runtimeMinutes) }} between {{ hhmm(a.earliestStartLocal) }} and {{ hhmm(a.latestEndLocal) }}, usually started at {{ hhmm(a.baselineStartLocal) }}.</p>
+          <p class="muted">Runs {{ duration(a.runtimeMinutes) }}, may run {{ allowed(a) }}, usually started at {{ hhmm(a.baselineStartLocal) }}.</p>
         }
       }
       <div class="actions">
@@ -176,7 +176,7 @@
     }
     @if (canCancel(r)) {
       @if (confirmCancel() === r.id) {
-        <div class="confirm" role="alertdialog" [attr.aria-label]="'Cancel run of ' + name(r.applianceId)">
+        <div appConfirmDialog (dismiss)="cancelling() || confirmCancel.set(null)" [attr.aria-label]="'Cancel run of ' + name(r.applianceId)">
           <p>Cancel this run? The plug will not be switched.</p>
           <div class="actions">
             <button type="button" class="danger" (click)="cancel(r)" [disabled]="cancelling()">{{ cancelling() ? 'Cancelling…' : 'Yes, cancel run' }}</button>

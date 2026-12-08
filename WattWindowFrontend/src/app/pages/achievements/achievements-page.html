@@ -1,0 +1,61 @@
+<app-page-header heading="Achievements" subtitle="Milestones for runs, savings and energy" />
+
+@if (unlockedNow().length) {
+  <p class="card celebrate" role="status">
+    <strong>Unlocked:</strong> {{ unlockedNow().join(', ') }}
+    <button type="button" class="secondary" (click)="unlockedNow.set([])">Dismiss</button>
+  </p>
+}
+
+@if (achievements.error() && summary()) {
+  <p class="card warn" role="status">The latest progress could not be loaded. Showing what was loaded before.</p>
+}
+
+@if (summary(); as s) {
+  <section class="card overall" aria-labelledby="overall-title">
+    <div>
+      <h2 id="overall-title">{{ s.unlockedAchievements }} of {{ s.totalAchievements }} unlocked</h2>
+      <p class="muted">Progress updates on its own. Savings and energy are estimates.</p>
+    </div>
+    <div class="overall-bar">
+      <strong>{{ percent(s.completionPercentage) }}</strong>
+      <div class="track" role="progressbar" aria-label="Achievements completed" aria-valuemin="0" aria-valuemax="100"
+        [attr.aria-valuenow]="s.completionPercentage">
+        <i [style.width.%]="s.completionPercentage"></i>
+      </div>
+    </div>
+  </section>
+
+  <ul class="grid list">
+    @for (a of s.achievements; track a.code) {
+      <li class="card achievement" [class.unlocked]="a.isUnlocked" [attr.data-code]="a.code">
+        <div class="head">
+          <span class="medal" aria-hidden="true">{{ a.isUnlocked ? '★' : '☆' }}</span>
+          <h3>{{ a.name }}</h3>
+          <span class="badge">{{ a.isUnlocked ? 'Unlocked' : pending(a) ? 'Unlocking…' : 'Locked' }}</span>
+        </div>
+        <p class="muted">{{ a.description }}</p>
+        <div class="track" role="progressbar" [attr.aria-label]="a.name + ' progress'" aria-valuemin="0" aria-valuemax="100"
+          [attr.aria-valuenow]="bar(a)" [attr.aria-valuetext]="progress(a)">
+          <i [style.width.%]="bar(a)"></i>
+        </div>
+        <p class="value"><span>{{ progress(a) }}</span><span class="muted">{{ percent(bar(a)) }}</span></p>
+        @if (a.isUnlocked && a.awardedAtUtc) {
+          <p class="when">Unlocked {{ unlockedAt(a.awardedAtUtc) }}</p>
+        } @else if (pending(a)) {
+          <p class="when">Goal reached. It is awarded within a minute.</p>
+        }
+      </li>
+    }
+  </ul>
+  @if (!s.unlockedAchievements) {
+    <p class="muted hint">Complete a scheduled run to unlock the first one. <a routerLink="/runs">Plan a run</a></p>
+  }
+} @else if (achievements.error()) {
+  <div class="card" role="alert">
+    <p class="error">Your achievements could not be loaded.</p>
+    <button type="button" class="secondary" (click)="achievements.reload()">Try again</button>
+  </div>
+} @else {
+  <p class="card muted" aria-busy="true">Loading achievements…</p>
+}
