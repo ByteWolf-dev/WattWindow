@@ -1,0 +1,195 @@
+<app-page-header heading="Scheduled runs" subtitle="Plan runs at the cheapest time and follow them" />
+
+<section class="card plan" aria-labelledby="plan-title">
+  <h2 id="plan-title">Plan a run</h2>
+  @if (appliances.isLoading() && !applianceList().length) {
+    <p class="muted" aria-busy="true">Loading appliances…</p>
+  } @else if (appliances.error()) {
+    <p class="error" role="alert">Your appliances could not be loaded.</p>
+    <button type="button" class="secondary" (click)="appliances.reload()">Try again</button>
+  } @else if (!applianceList().length) {
+    <p class="muted">Add an appliance with a smart plug first. <a routerLink="/appliances/new">Add appliance</a></p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="find()" novalidate>
+      <div class="pair">
+        <label>
+          Appliance
+          <select formControlName="applianceId">
+            <option [ngValue]="null" disabled>Choose an appliance</option>
+            @for (a of applianceList(); track a.id) {
+              <option [ngValue]="a.id" [disabled]="!!blocker(a)">{{ a.name }}{{ blocker(a) ? ' (cannot be scheduled)' : '' }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Day
+          <select formControlName="date">
+            @for (d of dates(); track d) {
+              <option [value]="d">{{ dayLabel(d) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (selected(); as a) {
+        @if (selectedBlocker()) {
+          <p class="warn">{{ selectedBlocker() }} <a [routerLink]="['/appliances', a.id]">Open {{ a.name }}</a></p>
+        } @else {
+          <p class="muted">Runs {{ duration(a.runtimeMinutes) }} between {{ hhmm(a.earliestStartLocal) }} and {{ hhmm(a.latestEndLocal) }}, usually started at {{ hhmm(a.baselineStartLocal) }}.</p>
+        }
+      }
+      <div class="actions">
+        <button type="submit" [disabled]="!selected() || !!selectedBlocker() || finding()">{{ finding() ? 'Searching…' : 'Find cheapest window' }}</button>
+      </div>
+    </form>
+  }
+
+  @if (plan(); as p) {
+    <div class="result" aria-live="polite">
+      <h3>Cheapest window for {{ p.appliance.name }}</h3>
+      <p class="when">{{ window(p.rec.startUtc, p.rec.endUtc) }}</p>
+      <dl>
+        <dt>Energy</dt><dd>{{ kwh(p.rec.energyKWh) }}</dd>
+        <dt>Estimated cost</dt><dd><strong>{{ eur(p.rec.estimatedCostEur) }}</strong></dd>
+        <dt>At the usual {{ hhmm(p.appliance.baselineStartLocal) }} start</dt>
+        <dd>
+          @if (p.baseline === null) {
+            <span class="muted">no prices for that time yet</span>
+          } @else {
+            {{ eur(p.baseline) }}
+          }
+        </dd>
+      </dl>
+      @if (p.baseline !== null) {
+        @if (p.baseline - p.rec.estimatedCostEur > 0.0005) {
+          <p class="save">You save about {{ eur(p.baseline - p.rec.estimatedCostEur) }} ({{ ((1 - p.rec.estimatedCostEur / p.baseline) * 100).toFixed(0) }} %).</p>
+        } @else {
+          <p class="muted">The usual start time is already as cheap as it gets.</p>
+        }
+      }
+      <p class="muted small">Prices change hourly, so the scheduled run keeps the cheapest window the moment you schedule it.</p>
+      <div class="actions">
+        <button type="button" (click)="schedule(p)" [disabled]="scheduling()">{{ scheduling() ? 'Scheduling…' : 'Schedule this run' }}</button>
+        <button type="button" class="secondary" (click)="plan.set(null)" [disabled]="scheduling()">Discard</button>
+      </div>
+    </div>
+  }
+  @if (planError()) {
+    <div class="problem" role="alert">
+      <p class="error">{{ planError() }}</p>
+      @if (planHint()) {
+        <p class="muted">{{ planHint() }}</p>
+      }
+    </div>
+  }
+  @if (scheduled()) {
+    <p class="done" role="status">{{ scheduled() }}</p>
+  }
+</section>
+
+<p class="muted small refresh">The list updates on its own.</p>
+@if (runs.error() && runList()) {
+  <p class="card warn" role="status">The latest status could not be loaded. Showing what was loaded before.</p>
+}
+
+@if (!runList()) {
+  @if (runs.error()) {
+    <div class="card" role="alert">
+      <p class="error">Your runs could not be loaded.</p>
+      <button type="button" class="secondary" (click)="runs.reload()">Try again</button>
+    </div>
+  } @else {
+    <p class="card muted" aria-busy="true">Loading runs…</p>
+  }
+} @else if (!runList()!.length) {
+  <app-empty-state message="No runs yet.">
+    <p class="muted">Plan a run above: WattWindow switches the plug on and off for you.</p>
+  </app-empty-state>
+} @else {
+  @if (groups().running.length) {
+    <section aria-labelledby="g-running">
+      <h2 id="g-running">Running now</h2>
+      <ul class="runs">
+        @for (r of groups().running; track r.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: r }" />
+        }
+      </ul>
+    </section>
+  }
+  <section aria-labelledby="g-upcoming">
+    <h2 id="g-upcoming">Upcoming</h2>
+    @if (groups().upcoming.length) {
+      <ul class="runs">
+        @for (r of groups().upcoming; track r.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: r }" />
+        }
+      </ul>
+    } @else {
+      <p class="muted">Nothing planned.</p>
+    }
+  </section>
+  @if (groups().completed.length) {
+    <section aria-labelledby="g-completed">
+      <h2 id="g-completed">Completed</h2>
+      <ul class="runs">
+        @for (r of groups().completed; track r.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: r }" />
+        }
+      </ul>
+    </section>
+  }
+  @if (groups().problem.length) {
+    <section aria-labelledby="g-problem">
+      <h2 id="g-problem">Failed and cancelled</h2>
+      <ul class="runs">
+        @for (r of groups().problem; track r.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: r }" />
+        }
+      </ul>
+    </section>
+  }
+}
+
+<ng-template #item let-r>
+  <li class="card run" [attr.data-status]="r.status">
+    <div class="head">
+      <strong>{{ name(r.applianceId) }}</strong>
+      <span class="badge">{{ r.status }}</span>
+    </div>
+    <p>{{ window(r.startUtc, r.endUtc) }}</p>
+    @if (r.status === 'Running' && r.actualStartUtc) {
+      <p class="muted">Switched on at {{ time(r.actualStartUtc) }}</p>
+    }
+    @if (r.status === 'Completed' && r.actualStartUtc && r.actualEndUtc) {
+      <p class="muted">Ran {{ time(r.actualStartUtc) }}–{{ time(r.actualEndUtc) }}</p>
+    }
+    <p class="cost">
+      {{ eur(r.estimatedCostEur) }} <span class="muted">instead of {{ eur(r.baselineCostEur) }} at {{ time(r.baselineStartUtc) }}</span>
+      @if (r.estimatedSavingsEur > 0 && r.status !== 'Failed' && r.status !== 'Cancelled') {
+        <span class="save">&nbsp;· saves {{ eur(r.estimatedSavingsEur) }}</span>
+      }
+    </p>
+    @if (r.status === 'Failed') {
+      <p class="error">{{ failure(r) || 'The plug did not confirm the switch.' }}</p>
+    }
+    @if (cancelError()?.id === r.id) {
+      <p class="error" role="alert">{{ cancelError()!.message }}</p>
+    }
+    @if (canCancel(r)) {
+      @if (confirmCancel() === r.id) {
+        <div class="confirm" role="alertdialog" [attr.aria-label]="'Cancel run of ' + name(r.applianceId)">
+          <p>Cancel this run? The plug will not be switched.</p>
+          <div class="actions">
+            <button type="button" class="danger" (click)="cancel(r)" [disabled]="cancelling()">{{ cancelling() ? 'Cancelling…' : 'Yes, cancel run' }}</button>
+            <button type="button" class="secondary" (click)="confirmCancel.set(null)" [disabled]="cancelling()">Keep it</button>
+          </div>
+        </div>
+      } @else {
+        <div class="actions">
+          <button type="button" class="secondary" (click)="confirmCancel.set(r.id); cancelError.set(null)">Cancel run</button>
+        </div>
+      }
+    } @else if (r.status === 'Pending' || r.status === 'Scheduled') {
+      <p class="muted small">Starting now, so it can no longer be cancelled.</p>
+    }
+  </li>
+</ng-template>

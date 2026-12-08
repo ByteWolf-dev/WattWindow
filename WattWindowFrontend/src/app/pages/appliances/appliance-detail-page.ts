@@ -28,6 +28,9 @@ import {
       </div>
     } @else if (current(); as a) {
       <app-page-header [heading]="a.name" [subtitle]="a.isEnabled ? 'Enabled for scheduling' : 'Disabled'">
+        @if (!blocker()) {
+          <a class="button" routerLink="/runs" [queryParams]="{ appliance: a.id }">Plan a run</a>
+        }
         <a class="button secondary" [routerLink]="['/appliances', a.id, 'edit']">Edit</a>
         <button type="button" class="danger" (click)="askDelete()" [disabled]="confirming()">Delete</button>
       </app-page-header>
