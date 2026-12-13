@@ -27,10 +27,12 @@ services:
       MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:?set MQTT_BACKEND_PASSWORD in .env}
       MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set MQTT_SIMULATOR_PASSWORD in .env}
     # The password file is written from .env at every start, so it never sits in the repository.
+    # A restarted container still has the old file, and mosquitto_passwd -c refuses to overwrite it.
     command:
       - sh
       - -c
       - >
+        rm -f /mosquitto/passwords &&
         mosquitto_passwd -c -b /mosquitto/passwords wattwindow-backend "$$MQTT_BACKEND_PASSWORD" &&
         mosquitto_passwd -b /mosquitto/passwords wattwindow-simulator "$$MQTT_SIMULATOR_PASSWORD" &&
         chown mosquitto:mosquitto /mosquitto/passwords && chmod 0700 /mosquitto/passwords &&
@@ -64,7 +66,7 @@ services:
       Simulator__Enabled: ${DEMO:-false}
       Demo__Enabled: ${DEMO:-false}
       Demo__Password: ${DEMO_PASSWORD:-}
-      Auth__RegistrationEnabled: ${REGISTRATION:-true}
+      Auth__RegistrationEnabled: ${REGISTRATION:-false}
 
   web:
     build: ./WattWindowFrontend
