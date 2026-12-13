@@ -47,6 +47,7 @@ public sealed class WattWindowApiFactory
         builder.UseSetting("Mqtt:Host", MqttHost);
         builder.UseSetting("Mqtt:Port", MqttPort.ToString());
 
+        builder.UseSetting("Auth:RegistrationEnabled", "true");
         builder.UseSetting("Achievements:Enabled", "false");
         builder.UseSetting("Scheduler:Enabled", "false");
 

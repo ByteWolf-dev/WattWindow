@@ -74,7 +74,7 @@ cp .env.example .env      # set the passwords
 docker compose up -d --build
 ```
 
-Then open http://localhost:10200. This starts PostgreSQL, Mosquitto, the API and nginx with the Angular app; the database is set up on the first start. `DEMO=true` in `.env` adds the simulated plugs and the demo account, and `REGISTRATION=false` closes sign-up.
+Then open http://localhost:10200. This starts PostgreSQL, Mosquitto, the API and nginx with the Angular app; the database is set up on the first start. `DEMO=true` in `.env` adds the simulated plugs and the demo account, and `REGISTRATION=true` opens sign-up (closed by default).
 
 ## Tests and CI
 

@@ -58,7 +58,7 @@ nav a.active {
   padding: 0.4rem 0.6rem;
   background: transparent;
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
 }
 
 .skip-link {

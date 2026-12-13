@@ -20,5 +20,6 @@ export const routes: Routes = [
       { path: 'achievements', title: 'Achievements · WattWindow', loadComponent: () => import('./pages/achievements/achievements-page').then((m) => m.AchievementsPage) },
     ],
   },
+  { path: 'legal', title: 'Legal notice and privacy · WattWindow', loadComponent: () => import('./pages/legal-page').then((m) => m.LegalPage) },
   { path: '**', title: 'Not found · WattWindow', loadComponent: () => import('./pages/not-found-page').then((m) => m.NotFoundPage) },
 ];

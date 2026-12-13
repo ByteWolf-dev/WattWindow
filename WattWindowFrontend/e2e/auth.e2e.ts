@@ -58,3 +58,11 @@ test('keyboard: skip link, focus after navigation, unknown pages', async ({ page
   await page.getByRole('link', { name: 'Go to the dashboard' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test('the legal notice and privacy page opens from the footer without signing in', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Legal notice and privacy' }).click();
+  await expect(page).toHaveURL(/\/legal$/);
+  await expect(page.getByRole('heading', { name: 'Impressum' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible();
+});

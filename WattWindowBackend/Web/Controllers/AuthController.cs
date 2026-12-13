@@ -35,7 +35,7 @@ public class AuthController : ControllerBase
     }
 
     private bool RegistrationOpen =>
-        _configuration.GetValue("Auth:RegistrationEnabled", true);
+        _configuration.GetValue("Auth:RegistrationEnabled", false);
 
     /// <summary>
     /// What the sign-in pages offer: registration (off on the public demo) and the shared demo login

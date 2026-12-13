@@ -5,6 +5,8 @@
   --surface: #ffffff;
   --surface-2: #eef1f5;
   --border: #dde2e9;
+  /* Edges of form fields and outlined buttons: WCAG 1.4.11 wants 3:1 against the surface. */
+  --field-border: #848e9c;
   --text: #1b2330;
   --muted: #5d6878;
   --accent: #0f7b5f;
@@ -27,6 +29,7 @@
     --surface: #18202a;
     --surface-2: #222c38;
     --border: #2e3a48;
+    --field-border: #66748a;
     --text: #e6ebf1;
     --muted: #9aa6b5;
     --accent: #3ccf9c;
@@ -105,7 +108,7 @@ button.secondary,
 .button.secondary {
   background: var(--surface);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--field-border);
 }
 
 button.danger {
@@ -132,7 +135,7 @@ textarea {
   font: inherit;
   padding: 0.5rem 0.65rem;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   background: var(--surface);
   color: var(--text);
 }

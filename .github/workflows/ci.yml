@@ -55,6 +55,7 @@ jobs:
           AUTH_PERMITS_PER_MINUTE=1000
           PERMITS_PER_MINUTE=100000
           DEMO=true
+          REGISTRATION=true
           DEMO_PASSWORD=ci${{ github.run_id }}demo
           ENV
           docker compose up -d --build --wait

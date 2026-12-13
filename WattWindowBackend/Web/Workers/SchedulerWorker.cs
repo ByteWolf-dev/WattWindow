@@ -192,7 +192,8 @@ public class SchedulerWorker : BackgroundService
             await commandService.RecordPublishFailureAsync(
                 command.CommandId,
                 command.AttemptNumber,
-                ex.Message,
+                // Users see this text; the exception (broker host, socket details) stays in the log.
+                "Could not reach the smart plug.",
                 stoppingToken);
         }
     }

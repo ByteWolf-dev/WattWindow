@@ -52,6 +52,7 @@ const sameAsPassword = (control: AbstractControl): ValidationErrors | null =>
         <p class="error" role="alert">{{ error() }}</p>
       }
 
+      <p class="muted">What is stored and how to delete it: <a routerLink="/legal">privacy policy</a>.</p>
       <button type="submit" [disabled]="busy()">{{ busy() ? 'Creating account…' : 'Create account' }}</button>
       <p class="muted">Already registered? <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }">Sign in</a></p>
     </form>
