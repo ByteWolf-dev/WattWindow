@@ -81,6 +81,7 @@ Then open http://localhost:10200. This starts PostgreSQL, Mosquitto, the API and
 - `./scripts/test-backend.sh` (or `.ps1`): unit tests plus end-to-end API tests against real PostgreSQL and Mosquitto containers, including broker outages and backend crashes in the middle of a run.
 - `WattWindowFrontend`: `npx ng test` for unit tests, `npm run e2e` for Playwright (details in [its README](WattWindowFrontend/README.md)).
 - GitHub Actions runs all of it on every push, then starts the whole Docker stack and runs the Playwright tests against it. On `main` it publishes the images to `ghcr.io/bytewolf-dev/wattwindow-api` and `wattwindow-web`.
+- The live demo deploys itself: a small agent on the server checks `main` every minute, pulls new commits, rebuilds with Docker Compose and checks `/health`. Nobody logs in to the server to ship a change.
 
 ## Credits
 
