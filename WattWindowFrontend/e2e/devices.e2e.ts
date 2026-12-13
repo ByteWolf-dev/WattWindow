@@ -50,3 +50,14 @@ test('add a smart plug and an appliance that uses it, edit it, then delete it', 
   await expect(page).toHaveURL(/\/appliances$/);
   await expect(page.getByText('No appliances yet.')).toBeVisible();
 });
+
+test('an offensive plug name is refused and the form says why', async ({ page }) => {
+  await register(page);
+  await page.getByRole('link', { name: 'Smart plugs' }).click();
+  await page.getByRole('button', { name: 'Add plug' }).click();
+  await page.getByLabel('Name').fill('F.u.c.k plug');
+  await page.getByLabel('Device number').fill(String(600_000 + Math.floor(Math.random() * 399_999)));
+  await page.locator('form').getByRole('button', { name: 'Add plug' }).click();
+  await expect(page.getByText('Please choose a different name.')).toBeVisible();
+  await expect(page.locator('app-plug-card')).toHaveCount(0);
+});

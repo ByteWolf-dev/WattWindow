@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Web.Validation;
 
 namespace Web.Dtos;
 
@@ -6,6 +7,7 @@ public class CreateApplianceDto
 {
     [Required]
     [MaxLength(100)]
+    [CleanName]
     public string Name { get; set; } = string.Empty;
 
     [Range(typeof(long), "1", "9223372036854775807")]
